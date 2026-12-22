@@ -87,4 +87,33 @@ sequenceDiagram
   end
 ```
 
+## Proposta para produção
+
+Este desenho é uma proposta e não está implementado. A única entrada pública é a porta 443, com HTTPS. A 8080 existe só na rede interna.
+
+```mermaid
+flowchart LR
+  user["Navegador"]
+  cli["Sistemas que<br/>enviam eventos"]
+
+  subgraph aws["AWS"]
+    direction LR
+    lb["Balanceador :443<br/>TLS e limite de<br/>requisições"]
+    subgraph priv["rede privada, sem acesso direto da internet"]
+      direction LR
+      nginx["nginx<br/>serve a tela"]
+      api["API Go :8080<br/>confere o token"]
+    end
+    dynamo[("DynamoDB")]
+  end
+
+  user -->|"HTTPS 443"| lb
+  cli -->|"HTTPS 443 + token"| lb
+  lb -->|"tela"| nginx
+  lb -->|"/api"| api
+  api -->|"HTTPS, role do IAM"| dynamo
+```
+
+O que já está implementado e o que falta está em [Segurança](../README.md#segurança), no README.
+
 As chaves da tabela e os motivos de cada decisão estão no [README](../README.md#modelagem-do-dynamodb).

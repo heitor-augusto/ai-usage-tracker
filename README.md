@@ -137,10 +137,33 @@ O `service` depende de uma interface, e não do DynamoDB. Por isso a validação
 - **Regras além do case:** `developer_id` com até 128 caracteres, só com letras ASCII (A–Z e a–z), números e os símbolos `.`, `_`, `@` e `-`, diferente de `.` e `..`; valores numéricos entre 0,000001 e 1e15 (o DynamoDB rejeita extremos, e o resumo tem 6 casas) e fuso obrigatório no `timestamp`.
 - **Logs em JSON com `request_id`**, que também volta no cabeçalho `X-Request-ID`. Um erro relatado por alguém pode ser encontrado no log.
 
+## Segurança
+
+O ambiente deste repositório é só para desenvolvimento: usa HTTP nas portas pedidas pelo case (4200, 8080 e 4566), e elas só aceitam conexões do próprio computador.
+
+**O que já existe:**
+
+- **Portas fechadas para a rede.** O Compose publica tudo em `127.0.0.1`.
+- **Entrada validada.** Todo campo é conferido, o corpo tem limite de 64 KB e cada requisição tem prazo de 10 s.
+- **Erros sem detalhes internos.** A resposta traz uma mensagem genérica, e o detalhe fica só no log.
+- **Cabeçalhos de proteção na tela.** Uma CSP restringe de onde a página carrega conteúdo, e o site não abre dentro de outro.
+- **API sem root no contêiner.** Ela roda com o usuário `nobody`.
+- **Nenhuma credencial real no repositório.** As chaves `test` do Compose só servem para o LocalStack.
+
+**Como eu publicaria em produção** (nada disto está implementado):
+
+- **HTTPS na porta 443 como única entrada.** Um balanceador recebe a conexão com TLS, e a porta 80 só redireciona para a 443.
+- **8080 só na rede interna.** A API aceita conexões apenas do balanceador, que encaminha a tela para o nginx e `/api` para a API.
+- **Identidade por token.** A API confere quem está chamando. Cada pessoa vê só os próprios dados, e só sistemas autorizados gravam eventos.
+- **Limite de requisições** na entrada, contra abuso.
+- **DynamoDB por HTTPS e com permissão mínima.** A API usa uma role do IAM que só acessa esta tabela, sem chave fixa. O tráfego fica na rede da AWS por um VPC endpoint.
+
+O desenho está em [docs/arquitetura.md](docs/arquitetura.md#proposta-para-produção).
+
 ## Limitações e próximos passos
 
 - **Resumo de quem usa muito.** O tempo cresce com o número de eventos do mês. O próximo passo seria manter um item de totais por pessoa e mês, somado na mesma transação da gravação.
-- **Sem autenticação.** Qualquer um pode gravar e consultar qualquer pessoa. Em produção, a identidade viria de um token.
+- **Sem autenticação.** Qualquer um pode gravar e consultar qualquer pessoa. A proposta para produção está em [Segurança](#segurança).
 - **Travas não expiram.** Elas ficam na tabela para sempre. Um TTL resolveria, se for aceitável permitir a repetição de um `event_id` muito antigo.
 - **Mesmo `event_id` em requisições simultâneas.** Na AWS real, o DynamoDB pode cancelar uma delas por conflito, e a API responderia 500. Nada é duplicado, e uma nova tentativa recebe a resposta certa, mas o ideal seria a API tentar de novo sozinha.
 - **Primeiro evento durante a consulta.** O resumo faz duas leituras quando o mês está vazio. Se o primeiro evento de alguém chegar entre elas, a resposta sai zerada, e a consulta seguinte já vem certa.
