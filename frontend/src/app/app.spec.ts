@@ -1,0 +1,116 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { App } from './app';
+import { UsageEvent, UsageSummary } from './usage/usage.models';
+
+const summary: UsageSummary = {
+  developer_id: 'dev-1',
+  month: '2026-12',
+  total_cost_usd: 42.5,
+  total_events: 3,
+  by_tool: {
+    devin: { quantity: 2, cost_usd: 40, events: 1 },
+    copilot: { quantity: 30, cost_usd: 2.5, events: 2 },
+    bedrock: { quantity: 0, cost_usd: 0, events: 0 },
+  },
+  last_activity: '2026-12-15T10:30:00Z',
+};
+
+const event = (id: string): UsageEvent => ({
+  event_id: id,
+  tool: 'devin',
+  quantity: 1,
+  cost_usd: 1,
+  timestamp: '2026-12-15T10:30:00Z',
+});
+
+describe('App', () => {
+  let fixture: ComponentFixture<App>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    fixture = TestBed.createComponent(App);
+    http = TestBed.inject(HttpTestingController);
+    await fixture.whenStable();
+  });
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const text = () => element().textContent ?? '';
+  const eventRows = () => element().querySelectorAll('app-event-list tbody tr').length;
+  const summaryRequest = (id: string) =>
+    http.expectOne((r) => r.url === `/api/developers/${id}/summary`);
+  const eventsRequest = (id: string) =>
+    http.expectOne((r) => r.url === `/api/developers/${id}/events`);
+
+  async function search(developerId: string) {
+    const input = element().querySelector<HTMLInputElement>('#developer-id')!;
+    input.value = developerId;
+    input.dispatchEvent(new Event('input'));
+    element().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  }
+
+  it('mostra carregando e depois os dados', async () => {
+    await search('dev-1');
+    expect(text()).toContain('Carregando');
+
+    summaryRequest('dev-1').flush(summary);
+    eventsRequest('dev-1').flush({ items: [event('a')] });
+    await fixture.whenStable();
+
+    expect(text()).not.toContain('Carregando');
+    expect(text()).toContain('42.50');
+    expect(eventRows()).toBe(1);
+  });
+
+  it('mostra o estado vazio quando a API responde 404', async () => {
+    await search('dev-x');
+    summaryRequest('dev-x').flush({}, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(text()).toContain('Nenhum evento encontrado para dev-x');
+  });
+
+  it('mostra o erro e permite consultar de novo', async () => {
+    await search('dev-1');
+    const pendingEvents = eventsRequest('dev-1');
+    summaryRequest('dev-1').flush({}, { status: 500, statusText: 'Server Error' });
+    expect(pendingEvents.cancelled).toBe(true);
+    await fixture.whenStable();
+    expect(element().querySelector('[role=alert]')?.textContent).toContain('Não foi possível');
+
+    await search('dev-1');
+    summaryRequest('dev-1').flush(summary);
+    eventsRequest('dev-1').flush({ items: [event('a')] });
+    await fixture.whenStable();
+    expect(eventRows()).toBe(1);
+  });
+
+  it('não consulta a API sem developer_id', async () => {
+    await search('   ');
+    http.expectNone(() => true);
+    expect(text()).toContain('Informe o developer_id');
+  });
+
+  it('acrescenta a próxima página ao carregar mais', async () => {
+    await search('dev-1');
+    summaryRequest('dev-1').flush(summary);
+    eventsRequest('dev-1').flush({ items: [event('a')], next_token: 'pagina-2' });
+    await fixture.whenStable();
+
+    element().querySelector<HTMLButtonElement>('app-event-list button')!.click();
+    const request = eventsRequest('dev-1');
+    expect(request.request.params.get('next_token')).toBe('pagina-2');
+    request.flush({ items: [event('b')] });
+    await fixture.whenStable();
+
+    expect(eventRows()).toBe(2);
+    expect(element().querySelector('app-event-list button')).toBeNull();
+  });
+});

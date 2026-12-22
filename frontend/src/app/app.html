@@ -1,0 +1,35 @@
+<main>
+  <h1>AI Usage Tracker</h1>
+  <app-search-form [loading]="state().status === 'loading'" (search)="search($event)" />
+
+  @let view = state();
+  @switch (view.status) {
+    @case ('idle') {
+      <p class="message">Informe um developer_id e um mês para consultar o consumo.</p>
+    }
+    @case ('loading') {
+      <p class="message" role="status">Carregando...</p>
+    }
+    @case ('empty') {
+      <p class="message" role="status">Nenhum evento encontrado para {{ view.developerId }}.</p>
+    }
+    @case ('error') {
+      <p class="message error" role="alert">{{ view.message }}</p>
+    }
+    @case ('loaded') {
+      @if (view.summary.total_events === 0) {
+        <p class="message" role="status">
+          {{ view.developerId }} não teve consumo em {{ view.summary.month }}.
+        </p>
+      }
+      <app-usage-summary [summary]="view.summary" />
+      <app-event-list
+        [events]="view.events"
+        [hasMore]="!!view.nextToken"
+        [loadingMore]="loadingMore()"
+        [error]="loadMoreError()"
+        (loadMore)="loadMore()"
+      />
+    }
+  }
+</main>

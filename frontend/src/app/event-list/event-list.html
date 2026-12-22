@@ -1,0 +1,32 @@
+<h2>Eventos mais recentes (todos os meses)</h2>
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Data e hora (UTC)</th>
+        <th scope="col">Ferramenta</th>
+        <th scope="col" class="number">Quantidade</th>
+        <th scope="col" class="number">Custo</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (event of events(); track event.event_id) {
+        <tr>
+          <td>{{ event.timestamp | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }}</td>
+          <td>{{ tool(event.tool).name }}</td>
+          <td class="number">{{ event.quantity | number: '1.0-6' }} {{ tool(event.tool).unit }}</td>
+          <td class="number">{{ event.cost_usd | currency: 'USD' : 'symbol' : '1.2-6' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (hasMore()) {
+  <button type="button" [disabled]="loadingMore()" (click)="loadMore.emit()">
+    {{ loadingMore() ? 'Carregando...' : 'Carregar mais' }}
+  </button>
+}

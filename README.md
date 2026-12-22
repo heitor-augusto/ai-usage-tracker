@@ -1,0 +1,148 @@
+# AI Usage Tracker
+
+Registra eventos de consumo de ferramentas de IA (Devin, GitHub Copilot e Amazon Bedrock) e mostra quanto cada pessoa desenvolvedora está consumindo.
+
+- **API:** Go, com `net/http` e AWS SDK v2
+- **Banco:** DynamoDB, simulado pelo LocalStack
+- **Tela:** Angular 22, servida por nginx
+
+```
+curl / seed.sh ──────────────▶ API Go :8080 ──▶ DynamoDB (LocalStack) :4566
+navegador ──▶ nginx :4200 ──/api──▶    ▲
+```
+
+## Como rodar
+
+Pré-requisito: Docker com Compose v2.
+
+```bash
+docker compose up --build     # sobe LocalStack, cria a tabela, sobe a API e a tela
+./scripts/seed.sh             # em outro terminal: dados de demonstração (precisa de bash e curl)
+```
+
+Abra <http://localhost:4200> e consulte `dev-123`, `dev-456` ou `dev-789`.
+
+Para encerrar e apagar os dados: `docker compose down -v`. O LocalStack não guarda os dados entre reinícios, então rode o seed de novo sempre que subir o ambiente.
+
+As datas do seed são relativas ao momento em que ele roda. Assim o mês corrente sempre tem dados, exceto nas primeiras horas do mês.
+
+## Como testar
+
+| O quê | Comando | Precisa de |
+|---|---|---|
+| API, testes unitários | `cd api && go test ./...` | Go 1.25+ |
+| Tela | `cd frontend && npm ci && npm test -- --watch=false` | Node 24 (ou 22.22.3+) |
+| Repositório contra o DynamoDB do LocalStack | `make test-integration` | ambiente no ar, Go e make |
+
+Sem `DYNAMODB_TEST_ENDPOINT` definida, os testes de integração são pulados.
+
+## Uso da API
+
+A especificação completa está em [docs/openapi.yaml](docs/openapi.yaml).
+
+```bash
+# Registrar um evento: 201
+curl -i -X POST http://localhost:8080/events -H 'Content-Type: application/json' -d '{
+  "event_id": "8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c",
+  "developer_id": "dev-123",
+  "tool": "devin",
+  "quantity": 12.5,
+  "cost_usd": 28.13,
+  "timestamp": "2026-12-15T10:30:00Z"
+}'
+
+# Evento inválido: 400 com todos os erros
+curl -i -X POST http://localhost:8080/events -H 'Content-Type: application/json' \
+  -d '{"tool": "chatgpt", "quantity": 0}'
+
+# Eventos, do mais recente para o mais antigo
+curl 'http://localhost:8080/developers/dev-123/events?limit=5'
+
+# Resumo do mês
+curl 'http://localhost:8080/developers/dev-123/summary?month=2026-12'
+
+curl http://localhost:8080/health
+```
+
+| Status | Quando |
+|---|---|
+| 400 | Evento ou parâmetro inválido (`limit`, `month`, `next_token`) |
+| 404 | A pessoa não tem nenhum evento |
+| 409 | O `event_id` já foi registrado |
+| 413 | Corpo maior que 64 KB |
+| 503 | `/health` sem acesso ao DynamoDB |
+
+Todos os erros da aplicação usam o mesmo formato: `{"errors": [{"field": "...", "message": "..."}]}`. O `field` só aparece quando o problema é de um campo específico.
+
+Quando há mais eventos, a listagem devolve `next_token`. Envie esse valor em `?next_token=` para receber a página seguinte.
+
+### Configuração da API
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `PORT` | `8080` | Porta HTTP |
+| `DYNAMODB_ENDPOINT` | vazio (AWS real) | Endereço do DynamoDB |
+| `DYNAMODB_TABLE` | `usage-events` | Nome da tabela |
+| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | nenhum | Lidas pelo SDK da AWS |
+
+## Modelagem do DynamoDB
+
+Uma tabela, com partition key `pk` e sort key `sk`, e dois tipos de item:
+
+| Item | `pk` | `sk` |
+|---|---|---|
+| Evento | `DEV#dev-123` | `2026-12-15T10:30:00.000000000Z#<event_id>` |
+| Trava | `EVENT#<event_id>` | `EVENT` |
+
+Por que essas chaves:
+
+- **Todos os eventos de uma pessoa ficam na mesma partição.** As duas consultas da API são sobre uma pessoa, então cada uma é um `Query`, sem `Scan` e sem índice secundário.
+- **A sort key começa pela data.** O DynamoDB guarda os itens ordenados por ela, então listar do mais recente para o mais antigo é ler ao contrário (`ScanIndexForward=false`).
+- **O mês é um prefixo da sort key.** O resumo usa `begins_with(sk, "2026-12")` e lê só os eventos daquele mês.
+- **A data tem tamanho fixo e está sempre em UTC.** Sem isso, a ordem alfabética seria diferente da ordem cronológica.
+- **O `event_id` no fim desempata** eventos da mesma pessoa no mesmo instante.
+
+**Por que existe a trava.** A chave do evento contém a pessoa e a data. Se o mesmo `event_id` chegasse com outra data, a chave seria outra e o evento entraria duas vezes. A trava é um item cuja chave é só o `event_id`. Ela é gravada na mesma transação do evento, com a condição de ainda não existir. Se já existir, nada é gravado e a API responde 409. O custo é que cada evento gera duas escritas, em uma transação, que é mais cara que uma escrita simples.
+
+## Organização do código
+
+```
+api/cmd/api            inicialização, configuração e encerramento
+api/internal/handler   HTTP: rotas, leitura da requisição, status e logs
+api/internal/service   regras: validação e cálculo do resumo
+api/internal/repository  acesso ao DynamoDB
+api/internal/model     tipos e erros usados pelas camadas
+frontend/src/app/usage   chamadas à API e tipos
+frontend/src/app/*       formulário, resumo e lista; app.ts controla os estados da tela
+```
+
+O `service` depende de uma interface, e não do DynamoDB. Por isso a validação e o resumo são testados sem banco.
+
+## Decisões
+
+- **Todos os erros de uma vez, inclusive de tipo.** Cada campo do JSON é convertido separadamente. Com a conversão direta para uma struct, o Go informaria só o primeiro campo de tipo errado.
+- **Resumo calculado na consulta.** A API lê os eventos do mês e soma. É simples e sempre bate com os eventos gravados. O limite dessa escolha está na próxima seção.
+- **Arredondamento em 6 casas, só no fim.** Tira o ruído do `float64` (0,1 + 0,2) sem perder custos menores que um centavo, comuns no Bedrock.
+- **Pessoa conhecida sem uso no mês recebe 200 com zeros.** O 404 fica para quem não tem nenhum evento. São situações diferentes, e a tela mostra uma mensagem para cada uma.
+- **As três ferramentas sempre aparecem no `by_tool`**, mesmo zeradas, para a tela não precisar tratar ausência.
+- **Meses em UTC.** Um evento das 23h do dia 30/11 em São Paulo conta em dezembro. A tela indica que os horários são UTC.
+- **Leitura consistente.** Um evento recém-gravado aparece na consulta seguinte.
+- **Proxy em vez de CORS.** O nginx serve a tela e repassa `/api` para a API. O navegador enxerga uma origem só, e a API não precisa de configuração de CORS. No desenvolvimento, `proxy.conf.json` faz o mesmo papel com `npm start`.
+- **LocalStack fixado na versão 4.14.0.** As imagens lançadas a partir de março de 2026 exigem conta e token.
+- **Regras além do case:** `developer_id` com até 128 caracteres, valores numéricos entre 1e-9 e 1e15 (o DynamoDB rejeita extremos) e fuso obrigatório no `timestamp`.
+- **Logs em JSON com `request_id`**, que também volta no cabeçalho `X-Request-ID`. Um erro relatado por alguém pode ser encontrado no log.
+
+## Limitações e próximos passos
+
+- **Resumo de quem usa muito.** O tempo cresce com o número de eventos do mês. O próximo passo seria manter um item de totais por pessoa e mês, somado na mesma transação da gravação.
+- **Sem autenticação.** Qualquer um pode gravar e consultar qualquer pessoa. Em produção, a identidade viria de um token.
+- **Travas não expiram.** Elas ficam na tabela para sempre. Um TTL resolveria, se for aceitável permitir a repetição de um `event_id` muito antigo.
+- **Mesmo `event_id` em requisições simultâneas.** Na AWS real, o DynamoDB pode cancelar uma delas por conflito, e a API responderia 500. Nada é duplicado, e uma nova tentativa recebe a resposta certa, mas o ideal seria a API tentar de novo sozinha.
+- **Valores em `float64`.** Suficiente para acompanhar consumo. Para cobrança, eu usaria um tipo decimal.
+- **Seletor de mês.** Alguns navegadores não têm o seletor nativo e mostram um campo de texto (AAAA-MM).
+
+## Como usei IA
+
+Usei o Claude (Claude Code) neste projeto. A partir do enunciado do case, ele propôs a arquitetura e a modelagem do DynamoDB e escreveu a primeira versão do código, dos testes, da configuração do Docker e deste README. Ele também executou os testes, subiu o ambiente com `docker compose` e conferiu a tela em um navegador automatizado.
+
+<!-- PENDENTE (Heitor): antes de entregar, conte aqui a sua parte com as suas palavras: o que revisou, o que mudou, o que questionou e o que aprendeu. Depois apague este comentário. -->

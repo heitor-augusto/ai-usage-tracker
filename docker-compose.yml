@@ -1,0 +1,48 @@
+services:
+  localstack:
+    # Versão fixada: as imagens lançadas a partir de março de 2026 exigem conta e
+    # token do LocalStack, o que quebraria o "docker compose up" sem passos manuais.
+    image: localstack/localstack:4.14.0
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: dynamodb
+      DYNAMODB_TABLE: usage-events
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./infra/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    healthcheck:
+      # Só fica saudável depois que a tabela existe.
+      test: ["CMD-SHELL", "awslocal dynamodb describe-table --table-name $$DYNAMODB_TABLE"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  api:
+    build: ./api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DYNAMODB_ENDPOINT: http://localstack:4566
+      DYNAMODB_TABLE: usage-events
+      AWS_REGION: us-east-1
+      # O LocalStack aceita qualquer credencial, mas o SDK exige que exista uma.
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    depends_on:
+      localstack:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      api:
+        condition: service_healthy

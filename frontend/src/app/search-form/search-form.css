@@ -1,0 +1,31 @@
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+input {
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font: inherit;
+}
+
+button {
+  height: 2.5rem;
+  margin-top: 1.75rem;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 0.85rem;
+}

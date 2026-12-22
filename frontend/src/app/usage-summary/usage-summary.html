@@ -1,0 +1,41 @@
+<h2>Resumo de {{ summary().month }}</h2>
+
+<dl class="cards">
+  <div class="card">
+    <dt>Custo total</dt>
+    <dd>{{ summary().total_cost_usd | currency: 'USD' : 'symbol' : '1.2-6' }}</dd>
+  </div>
+  <div class="card">
+    <dt>Total de eventos</dt>
+    <dd>{{ summary().total_events | number }}</dd>
+  </div>
+  <div class="card">
+    <dt>Última atividade no mês (UTC)</dt>
+    <dd>{{ (summary().last_activity | date: 'dd/MM/yyyy HH:mm' : 'UTC') ?? 'Nenhuma' }}</dd>
+  </div>
+</dl>
+
+<h2>Por ferramenta</h2>
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Ferramenta</th>
+        <th scope="col" class="number">Quantidade</th>
+        <th scope="col" class="number">Custo</th>
+        <th scope="col" class="number">Eventos</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (tool of tools; track tool.id) {
+        @let usage = summary().by_tool[tool.id];
+        <tr>
+          <td>{{ tool.name }}</td>
+          <td class="number">{{ usage.quantity | number: '1.0-6' }} {{ tool.unit }}</td>
+          <td class="number">{{ usage.cost_usd | currency: 'USD' : 'symbol' : '1.2-6' }}</td>
+          <td class="number">{{ usage.events | number }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
