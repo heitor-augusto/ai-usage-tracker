@@ -2,7 +2,7 @@ export type Tool = 'devin' | 'copilot' | 'bedrock';
 
 export interface UsageEvent {
   event_id: string;
-  tool: Tool;
+  tool: string;
   quantity: number;
   cost_usd: number;
   timestamp: string;

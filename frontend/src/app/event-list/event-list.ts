@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 
-import { TOOLS, Tool, UsageEvent } from '../usage/usage.models';
+import { TOOLS, UsageEvent } from '../usage/usage.models';
 
 @Component({
   selector: 'app-event-list',
@@ -16,7 +16,7 @@ export class EventList {
   readonly error = input<string | null>(null);
   readonly loadMore = output<void>();
 
-  protected tool(id: Tool) {
-    return TOOLS.find((tool) => tool.id === id)!;
+  protected tool(id: string) {
+    return TOOLS.find((tool) => tool.id === id) ?? { name: id, unit: '' };
   }
 }

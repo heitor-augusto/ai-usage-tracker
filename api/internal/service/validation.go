@@ -2,10 +2,10 @@ package service
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -21,6 +21,8 @@ const (
 	minNumber = 1e-6
 	maxNumber = 1e15
 )
+
+var developerIDPattern = regexp.MustCompile(`^[A-Za-z0-9._@-]+$`)
 
 // EventInput é o corpo do POST /events ainda sem conversão de tipos.
 //
@@ -138,8 +140,10 @@ func CheckDeveloperID(id string) string {
 		// Em uma URL, "." e ".." são navegação entre pastas: o evento seria
 		// gravado, mas nunca poderia ser consultado.
 		return "não pode ser . ou .."
-	case utf8.RuneCountInString(id) > maxDeveloperIDLength:
+	case len(id) > maxDeveloperIDLength:
 		return "deve ter no máximo 128 caracteres"
+	case !developerIDPattern.MatchString(id):
+		return "deve conter só letras de A a Z (maiúsculas ou minúsculas), números e . _ @ -"
 	}
 	return ""
 }

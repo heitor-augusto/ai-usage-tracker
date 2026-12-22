@@ -77,6 +77,21 @@ describe('App', () => {
     expect(text()).toContain('Nenhum evento encontrado para dev-x');
   });
 
+  it('mostra ferramenta desconhecida pelo id e sem unidade', async () => {
+    await search('dev-1');
+    summaryRequest('dev-1').flush(summary);
+    eventsRequest('dev-1').flush({
+      items: [{ ...event('a'), tool: 'outra-ferramenta' }, event('b')],
+    });
+    await fixture.whenStable();
+
+    const rows = element().querySelectorAll<HTMLTableRowElement>('app-event-list tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].cells[1].textContent?.trim()).toBe('outra-ferramenta');
+    expect(rows[0].cells[2].textContent?.trim()).toBe('1');
+    expect(rows[1].cells[2].textContent?.trim()).toBe('1 ACUs');
+  });
+
   it('mostra o erro e permite consultar de novo', async () => {
     await search('dev-1');
     const pendingEvents = eventsRequest('dev-1');

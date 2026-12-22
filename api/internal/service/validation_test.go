@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -74,6 +75,14 @@ func TestParseEventFieldRules(t *testing.T) {
 		{"developer_id ausente", "developer_id", "", false},
 		{"developer_id só com espaços", "developer_id", `"   "`, false},
 		{"developer_id que o navegador trata como pasta", "developer_id", `".."`, false},
+		{"developer_id com símbolos permitidos", "developer_id", `"Alice.Dev_123@time-a"`, true},
+		{"developer_id com separador do token", "developer_id", `"dev|alice"`, false},
+		{"developer_id com barras", "developer_id", `"../../alice"`, false},
+		{"developer_id com acento", "developer_id", `"João"`, false},
+		{"developer_id com espaço interno", "developer_id", `"dev alice"`, false},
+		{"developer_id com um ponto", "developer_id", `"."`, false},
+		{"developer_id no limite", "developer_id", `"` + strings.Repeat("a", 128) + `"`, true},
+		{"developer_id acima do limite", "developer_id", `"` + strings.Repeat("a", 129) + `"`, false},
 		{"tool desconhecida", "tool", `"chatgpt"`, false},
 		{"tool com maiúscula", "tool", `"Devin"`, false},
 		{"quantity ausente", "quantity", "", false},

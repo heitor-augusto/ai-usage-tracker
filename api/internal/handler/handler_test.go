@@ -45,6 +45,15 @@ func (r *fakeRepository) ListMonth(_ context.Context, _ string, month time.Time)
 	return r.page.Items, r.err
 }
 
+type blockingRepository struct {
+	fakeRepository
+}
+
+func (r *blockingRepository) List(ctx context.Context, _ string, _ int, _ string) (model.EventPage, error) {
+	<-ctx.Done()
+	return model.EventPage{}, fmt.Errorf("listar eventos: %w", ctx.Err())
+}
+
 func call(t *testing.T, repo *fakeRepository, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	now := func() time.Time { return time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC) }
@@ -75,6 +84,9 @@ func TestCreateEvent(t *testing.T) {
 
 	if response.Code != http.StatusCreated {
 		t.Fatalf("status = %d, corpo: %s", response.Code, response.Body)
+	}
+	if got := response.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, esperado nosniff", got)
 	}
 	if repo.saveCalls != 1 {
 		t.Errorf("evento gravado %d vezes, esperado 1", repo.saveCalls)
@@ -180,8 +192,18 @@ func TestUnknownDeveloper(t *testing.T) {
 }
 
 func TestDatabaseTimeout(t *testing.T) {
-	err := fmt.Errorf("listar eventos: %w", context.DeadlineExceeded)
-	response := call(t, &fakeRepository{err: err}, "GET", "/developers/dev-1/events", "")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	// Sem o limite da API, interrompe a espera com context.Canceled.
+	watchdog := time.AfterFunc(time.Second, cancel)
+	defer watchdog.Stop()
+
+	api := newHandler(service.New(&blockingRepository{}, time.Now), nil,
+		slog.New(slog.NewTextHandler(io.Discard, nil)), 10*time.Millisecond)
+	request := httptest.NewRequestWithContext(ctx, "GET", "/developers/dev-1/events", nil)
+	response := httptest.NewRecorder()
+	api.ServeHTTP(response, request)
+
 	if response.Code != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, esperado 503", response.Code)
 	}

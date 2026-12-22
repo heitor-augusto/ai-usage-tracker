@@ -93,7 +93,7 @@ components:
       name: developer_id
       in: path
       required: true
-      schema: { type: string, maxLength: 128, example: dev-123 }
+      schema: { type: string, maxLength: 128, pattern: '^(?!\.{1,2}$)[A-Za-z0-9._@-]+$', example: dev-123 }
   responses:
     Error:
       description: Erro
@@ -127,7 +127,7 @@ components:
         - type: object
           required: [developer_id]
           properties:
-            developer_id: { type: string, maxLength: 128, example: dev-123 }
+            developer_id: { type: string, maxLength: 128, pattern: '^(?!\.{1,2}$)[A-Za-z0-9._@-]+$', example: dev-123 }
     ToolUsage:
       type: object
       required: [quantity, cost_usd, events]

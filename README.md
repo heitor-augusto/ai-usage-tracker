@@ -133,7 +133,7 @@ O `service` depende de uma interface, e não do DynamoDB. Por isso a validação
 - **Leitura consistente.** Um evento recém-gravado aparece na consulta seguinte.
 - **Proxy em vez de CORS.** O nginx serve a tela e repassa `/api` para a API. O navegador enxerga uma origem só, e a API não precisa de configuração de CORS. No desenvolvimento, `proxy.conf.json` faz o mesmo papel com `npm start`.
 - **LocalStack fixado na versão 4.14.0.** As imagens lançadas a partir de março de 2026 exigem conta e token.
-- **Regras além do case:** `developer_id` com até 128 caracteres, diferente de `.` e `..`; valores numéricos entre 0,000001 e 1e15 (o DynamoDB rejeita extremos, e o resumo tem 6 casas) e fuso obrigatório no `timestamp`.
+- **Regras além do case:** `developer_id` com até 128 caracteres, só com letras ASCII (A–Z e a–z), números e os símbolos `.`, `_`, `@` e `-`, diferente de `.` e `..`; valores numéricos entre 0,000001 e 1e15 (o DynamoDB rejeita extremos, e o resumo tem 6 casas) e fuso obrigatório no `timestamp`.
 - **Logs em JSON com `request_id`**, que também volta no cabeçalho `X-Request-ID`. Um erro relatado por alguém pode ser encontrado no log.
 
 ## Limitações e próximos passos

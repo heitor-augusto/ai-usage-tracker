@@ -37,6 +37,10 @@ type Handler struct {
 
 // New monta as rotas da API. ping verifica o acesso ao banco e é usado no /health.
 func New(svc *service.Service, ping func(context.Context) error, logger *slog.Logger) http.Handler {
+	return newHandler(svc, ping, logger, requestTimeout)
+}
+
+func newHandler(svc *service.Service, ping func(context.Context) error, logger *slog.Logger, timeout time.Duration) http.Handler {
 	h := &Handler{service: svc, ping: ping, logger: logger}
 
 	mux := http.NewServeMux()
@@ -45,7 +49,7 @@ func New(svc *service.Service, ping func(context.Context) error, logger *slog.Lo
 	mux.HandleFunc("GET /developers/{developer_id}/summary", h.getSummary)
 	mux.HandleFunc("GET /health", h.health)
 
-	return logRequests(logger, limitDuration(mux))
+	return logRequests(logger, limitDuration(mux, timeout))
 }
 
 func (h *Handler) createEvent(w http.ResponseWriter, r *http.Request) {
@@ -175,9 +179,9 @@ func (h *Handler) query(w http.ResponseWriter, r *http.Request) (url.Values, boo
 }
 
 // limitDuration cancela a operação no banco que passar do prazo.
-func limitDuration(next http.Handler) http.Handler {
+func limitDuration(next http.Handler, timeout time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -237,6 +241,7 @@ func (h *Handler) writeError(w http.ResponseWriter, status int, field, message s
 
 func (h *Handler) writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		h.logger.Error("escrever resposta", "error", err)
