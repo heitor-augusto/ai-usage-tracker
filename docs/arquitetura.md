@@ -98,19 +98,19 @@ flowchart LR
 
   subgraph aws["AWS"]
     direction LR
-    lb["Balanceador :443<br/>TLS e limite de<br/>requisições"]
+    lb["Balanceador + WAF<br/>HTTPS :443, limite<br/>de requisições"]
     subgraph priv["rede privada, sem acesso direto da internet"]
       direction LR
-      nginx["nginx<br/>serve a tela"]
+      nginx["nginx<br/>tela e /api"]
       api["API Go :8080<br/>confere o token"]
+      nginx -->|"/api"| api
     end
     dynamo[("DynamoDB")]
   end
 
   user -->|"HTTPS 443"| lb
   cli -->|"HTTPS 443 + token"| lb
-  lb -->|"tela"| nginx
-  lb -->|"/api"| api
+  lb --> nginx
   api -->|"HTTPS, role do IAM"| dynamo
 ```
 

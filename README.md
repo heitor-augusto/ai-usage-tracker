@@ -153,9 +153,9 @@ O ambiente deste repositório é só para desenvolvimento: usa HTTP nas portas p
 **Como eu publicaria em produção** (nada disto está implementado):
 
 - **HTTPS na porta 443 como única entrada.** Um balanceador recebe a conexão com TLS, e a porta 80 só redireciona para a 443.
-- **8080 só na rede interna.** A API aceita conexões apenas do balanceador, que encaminha a tela para o nginx e `/api` para a API.
+- **8080 só na rede interna.** A API aceita conexões apenas do nginx, que continua servindo a tela e repassando `/api`.
 - **Identidade por token.** A API confere quem está chamando. Cada pessoa vê só os próprios dados, e só sistemas autorizados gravam eventos.
-- **Limite de requisições** na entrada, contra abuso.
+- **Limite de requisições** por cliente, em um WAF ligado ao balanceador.
 - **DynamoDB por HTTPS e com permissão mínima.** A API usa uma role do IAM que só acessa esta tabela, sem chave fixa. O tráfego fica na rede da AWS por um VPC endpoint.
 
 O desenho está em [docs/arquitetura.md](docs/arquitetura.md#proposta-para-produção).
