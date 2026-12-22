@@ -6,10 +6,14 @@ Registra eventos de consumo de ferramentas de IA (Devin, GitHub Copilot e Amazon
 - **Banco:** DynamoDB, simulado pelo LocalStack
 - **Tela:** Angular 22, servida por nginx
 
+```mermaid
+flowchart LR
+  cli["curl / seed.sh"] --> api["API Go :8080"]
+  nav["Navegador"] --> nginx["nginx + Angular :4200"] -->|/api| api
+  api --> db[("DynamoDB (LocalStack) :4566")]
 ```
-curl / seed.sh ──────────────▶ API Go :8080 ──▶ DynamoDB (LocalStack) :4566
-navegador ──▶ nginx :4200 ──/api──▶    ▲
-```
+
+Os diagramas de componentes, gravação e consulta estão em [docs/arquitetura.md](docs/arquitetura.md).
 
 ## Como rodar
 
