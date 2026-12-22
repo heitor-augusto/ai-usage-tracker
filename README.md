@@ -155,7 +155,7 @@ Usei o Claude (Claude Code) neste projeto. A partir do enunciado do case, ele pr
 O Codex (OpenAI) teve dois papéis:
 
 - **Revisor.** Leu o código e apontou problemas. O Claude conferiu cada um e corrigiu os que procediam. Os principais foram: uma data extrema que quebrava a listagem de uma pessoa, um `next_token` aceito na consulta de outra pessoa e a tela sem conexão depois de recriar só a API.
-- **Autor dos ajustes finais.** Escreveu as mudanças do commit `0af1b50`, como os caracteres aceitos no `developer_id`, o teste do prazo de 10 s e os cabeçalhos de segurança. O Claude revisou e testou.
+- **Autor dos ajustes finais.** Escreveu as mudanças dos commits `0af1b50` e `683f3bc`, como os caracteres aceitos no `developer_id`, o teste do prazo de 10 s, os cabeçalhos de segurança, o teste de ponta a ponta e o foco do teclado no "Carregar mais". O Claude revisou e testou.
 
 Também foram usadas ferramentas de verificação, que não fazem parte do projeto: Schemathesis (requisições geradas a partir do OpenAPI), OWASP ZAP (ataques simulados), Semgrep e Gitleaks.
 
