@@ -73,6 +73,7 @@ func TestParseEventFieldRules(t *testing.T) {
 		{"event_id numérico", "event_id", `123`, false},
 		{"developer_id ausente", "developer_id", "", false},
 		{"developer_id só com espaços", "developer_id", `"   "`, false},
+		{"developer_id que o navegador trata como pasta", "developer_id", `".."`, false},
 		{"tool desconhecida", "tool", `"chatgpt"`, false},
 		{"tool com maiúscula", "tool", `"Devin"`, false},
 		{"quantity ausente", "quantity", "", false},
@@ -83,6 +84,7 @@ func TestParseEventFieldRules(t *testing.T) {
 		{"cost_usd ausente", "cost_usd", "", false},
 		{"cost_usd nulo", "cost_usd", `null`, false},
 		{"cost_usd negativo", "cost_usd", `-0.01`, false},
+		{"cost_usd menor que a precisão do resumo", "cost_usd", `0.0000004`, false},
 		{"cost_usd zero é aceito", "cost_usd", `0`, true},
 		{"timestamp ausente", "timestamp", "", false},
 		{"timestamp sem fuso", "timestamp", `"2026-12-15T10:30:00"`, false},
@@ -90,6 +92,7 @@ func TestParseEventFieldRules(t *testing.T) {
 		{"timestamp exatamente agora", "timestamp", `"2026-12-20T12:00:00Z"`, true},
 		{"timestamp um segundo no futuro", "timestamp", `"2026-12-20T12:00:01Z"`, false},
 		{"timestamp futuro disfarçado pelo fuso", "timestamp", `"2026-12-20T11:00:00-03:00"`, false},
+		{"timestamp que vira ano negativo em UTC", "timestamp", `"0000-01-01T00:00:00+05:00"`, false},
 		{"timestamp passado com fuso", "timestamp", `"2026-12-20T14:00:00+03:00"`, true},
 	}
 	for _, tt := range tests {

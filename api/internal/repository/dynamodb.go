@@ -112,7 +112,7 @@ func (r *DynamoDB) List(ctx context.Context, developerID string, limit int, toke
 		Limit: aws.Int32(int32(limit + 1)),
 	}
 	if token != "" {
-		sk, err := decodeToken(token)
+		sk, err := decodeToken(developerID, token)
 		if err != nil {
 			return model.EventPage{}, model.ErrInvalidToken
 		}
@@ -134,7 +134,7 @@ func (r *DynamoDB) List(ctx context.Context, developerID string, limit int, toke
 	page := model.EventPage{Items: events}
 	if len(events) > limit {
 		page.Items = events[:limit]
-		page.NextToken = encodeToken(sortKey(page.Items[limit-1]))
+		page.NextToken = encodeToken(developerID, sortKey(page.Items[limit-1]))
 	}
 	return page, nil
 }
@@ -213,23 +213,26 @@ func isConditionFailed(err error) bool {
 	return false
 }
 
-// O token é a sort key do último item entregue. O base64 só deixa claro para o
-// cliente que o valor é opaco e o torna seguro para usar na URL.
-func encodeToken(sk string) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(sk))
+// O token guarda a pessoa e a sort key do último item entregue. O base64 deixa
+// claro para o cliente que o valor é opaco e o torna seguro para usar na URL.
+func encodeToken(developerID, sk string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(partitionKey(developerID) + "|" + sk))
 }
 
-func decodeToken(token string) (string, error) {
+// decodeToken recusa o token de outra pessoa: ele seria uma posição válida, mas
+// faria a listagem pular eventos sem nenhum aviso.
+func decodeToken(developerID, token string) (string, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
 		return "", err
 	}
-	timestamp, _, found := strings.Cut(string(raw), "#")
+	sk, found := strings.CutPrefix(string(raw), partitionKey(developerID)+"|")
 	if !found {
-		return "", errors.New("formato inesperado")
+		return "", errors.New("token de outra pessoa ou em formato inesperado")
 	}
+	timestamp, _, _ := strings.Cut(sk, "#")
 	if _, err := time.Parse(sortKeyTime, timestamp); err != nil {
 		return "", err
 	}
-	return string(raw), nil
+	return sk, nil
 }

@@ -176,7 +176,8 @@ func TestListMonthReadsBeyondOneMegabyte(t *testing.T) {
 
 func TestListRejectsInvalidToken(t *testing.T) {
 	repo := newTestRepository(t)
-	for _, token := range []string{"%%%", encodeToken("sem-separador"), encodeToken("ontem#id")} {
+	validKey := sortKey(eventAt("dev-2", "2026-12-01T10:00:00Z"))
+	for _, token := range []string{"%%%", encodeToken("dev-1", "ontem#id"), encodeToken("dev-2", validKey)} {
 		if _, err := repo.List(context.Background(), "dev-1", 10, token); !errors.Is(err, model.ErrInvalidToken) {
 			t.Errorf("token %q: erro = %v, esperado ErrInvalidToken", token, err)
 		}

@@ -50,7 +50,8 @@ jobs:
           cache-dependency-path: api/go.sum
       - run: docker compose up --build -d --wait --wait-timeout 180
       - run: ./scripts/seed.sh
-      - run: curl --fail http://localhost:4200/api/developers/dev-123/summary
+      - name: Consulta pela tela (nginx + API + DynamoDB)
+        run: curl --fail -s 'http://localhost:4200/api/developers/dev-123/events?limit=10' | jq -e '.items | length == 10'
       - run: make test-integration
       - if: failure()
         run: docker compose logs

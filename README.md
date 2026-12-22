@@ -35,7 +35,7 @@ As datas do seed são relativas ao momento em que ele roda. Assim o mês corrent
 | O quê | Comando | Precisa de |
 |---|---|---|
 | API, testes unitários | `cd api && go test ./...` | Go 1.25+ |
-| Tela | `cd frontend && npm ci && npm test -- --watch=false` | Node 24 (ou 22.22.3+) |
+| Tela | `cd frontend && npm ci && npm test -- --watch=false` | Node 24.15+ (ou 22.22.3+) |
 | Repositório contra o DynamoDB do LocalStack | `make test-integration` | ambiente no ar, Go e make |
 
 Sem `DYNAMODB_TEST_ENDPOINT` definida, os testes de integração são pulados.
@@ -74,7 +74,7 @@ curl http://localhost:8080/health
 | 404 | A pessoa não tem nenhum evento |
 | 409 | O `event_id` já foi registrado |
 | 413 | Corpo maior que 64 KB |
-| 503 | `/health` sem acesso ao DynamoDB |
+| 503 | `/health` sem acesso ao DynamoDB, ou banco demorando mais de 10 s |
 
 Todos os erros da aplicação usam o mesmo formato: `{"errors": [{"field": "...", "message": "..."}]}`. O `field` só aparece quando o problema é de um campo específico.
 
@@ -133,7 +133,7 @@ O `service` depende de uma interface, e não do DynamoDB. Por isso a validação
 - **Leitura consistente.** Um evento recém-gravado aparece na consulta seguinte.
 - **Proxy em vez de CORS.** O nginx serve a tela e repassa `/api` para a API. O navegador enxerga uma origem só, e a API não precisa de configuração de CORS. No desenvolvimento, `proxy.conf.json` faz o mesmo papel com `npm start`.
 - **LocalStack fixado na versão 4.14.0.** As imagens lançadas a partir de março de 2026 exigem conta e token.
-- **Regras além do case:** `developer_id` com até 128 caracteres, valores numéricos entre 1e-9 e 1e15 (o DynamoDB rejeita extremos) e fuso obrigatório no `timestamp`.
+- **Regras além do case:** `developer_id` com até 128 caracteres, diferente de `.` e `..`; valores numéricos entre 0,000001 e 1e15 (o DynamoDB rejeita extremos, e o resumo tem 6 casas) e fuso obrigatório no `timestamp`.
 - **Logs em JSON com `request_id`**, que também volta no cabeçalho `X-Request-ID`. Um erro relatado por alguém pode ser encontrado no log.
 
 ## Limitações e próximos passos
@@ -142,11 +142,15 @@ O `service` depende de uma interface, e não do DynamoDB. Por isso a validação
 - **Sem autenticação.** Qualquer um pode gravar e consultar qualquer pessoa. Em produção, a identidade viria de um token.
 - **Travas não expiram.** Elas ficam na tabela para sempre. Um TTL resolveria, se for aceitável permitir a repetição de um `event_id` muito antigo.
 - **Mesmo `event_id` em requisições simultâneas.** Na AWS real, o DynamoDB pode cancelar uma delas por conflito, e a API responderia 500. Nada é duplicado, e uma nova tentativa recebe a resposta certa, mas o ideal seria a API tentar de novo sozinha.
+- **Primeiro evento durante a consulta.** O resumo faz duas leituras quando o mês está vazio. Se o primeiro evento de alguém chegar entre elas, a resposta sai zerada, e a consulta seguinte já vem certa.
+- **Rota inexistente e método errado** respondem 404 e 405 em texto, pelo roteador do Go, e não no formato de erro da API.
 - **Valores em `float64`.** Suficiente para acompanhar consumo. Para cobrança, eu usaria um tipo decimal.
 - **Seletor de mês.** Alguns navegadores não têm o seletor nativo e mostram um campo de texto (AAAA-MM).
 
 ## Como usei IA
 
 Usei o Claude (Claude Code) neste projeto. A partir do enunciado do case, ele propôs a arquitetura e a modelagem do DynamoDB e escreveu a primeira versão do código, dos testes, da configuração do Docker e deste README. Ele também executou os testes, subiu o ambiente com `docker compose` e conferiu a tela em um navegador automatizado.
+
+Depois, o Codex (OpenAI) revisou o código, sem alterar nada. O Claude conferiu os achados e corrigiu os que procediam. Os principais foram: uma data extrema que quebrava a listagem de uma pessoa, um `next_token` aceito na consulta de outra pessoa e a tela sem conexão depois de recriar só a API. O que ficou de fora e afeta o uso está nas limitações.
 
 <!-- PENDENTE (Heitor): antes de entregar, conte aqui a sua parte com as suas palavras: o que revisou, o que mudou, o que questionou e o que aprendeu. Depois apague este comentário. -->

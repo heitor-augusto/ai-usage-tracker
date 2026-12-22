@@ -18,7 +18,7 @@ hours_ago() {
 # post <descrição> <status aceitos> <json>
 post() {
   local response status body
-  response=$(curl -sS -w $'\n%{http_code}' -X POST "$API_URL/events" \
+  response=$(curl -sS --max-time 15 -w $'\n%{http_code}' -X POST "$API_URL/events" \
     -H 'Content-Type: application/json' -d "$3")
   status=${response##*$'\n'}
   body=$(printf '%s' "${response%$'\n'*}") # $(...) tira a quebra de linha final

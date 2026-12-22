@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,10 @@ const (
 	maxLimit      = 100
 	maxBodyBytes  = 64 << 10
 	healthTimeout = 2 * time.Second
+
+	// Menor que o WriteTimeout do servidor, para o cliente receber uma resposta
+	// em vez de uma conexão cortada.
+	requestTimeout = 10 * time.Second
 )
 
 type Handler struct {
@@ -40,7 +45,7 @@ func New(svc *service.Service, ping func(context.Context) error, logger *slog.Lo
 	mux.HandleFunc("GET /developers/{developer_id}/summary", h.getSummary)
 	mux.HandleFunc("GET /health", h.health)
 
-	return logRequests(logger, mux)
+	return logRequests(logger, limitDuration(mux))
 }
 
 func (h *Handler) createEvent(w http.ResponseWriter, r *http.Request) {
@@ -81,9 +86,13 @@ func (h *Handler) listEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	query, ok := h.query(w, r)
+	if !ok {
+		return
+	}
 	limit := defaultLimit
-	if raw := r.URL.Query().Get("limit"); raw != "" {
-		n, err := strconv.Atoi(raw)
+	if query.Has("limit") {
+		n, err := strconv.Atoi(query.Get("limit"))
 		if err != nil || n < 1 || n > maxLimit {
 			h.writeError(w, http.StatusBadRequest, "limit", fmt.Sprintf("deve ser um número inteiro entre 1 e %d", maxLimit))
 			return
@@ -91,7 +100,7 @@ func (h *Handler) listEvents(w http.ResponseWriter, r *http.Request) {
 		limit = n
 	}
 
-	page, err := h.service.Events(r.Context(), developerID, limit, r.URL.Query().Get("next_token"))
+	page, err := h.service.Events(r.Context(), developerID, limit, query.Get("next_token"))
 	if err != nil {
 		h.handleError(w, r, err)
 		return
@@ -111,9 +120,13 @@ func (h *Handler) getSummary(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	query, ok := h.query(w, r)
+	if !ok {
+		return
+	}
 	month := h.service.CurrentMonth()
-	if raw := r.URL.Query().Get("month"); raw != "" {
-		parsed, err := time.Parse("2006-01", raw)
+	if query.Has("month") {
+		parsed, err := time.Parse("2006-01", query.Get("month"))
 		if err != nil {
 			h.writeError(w, http.StatusBadRequest, "month", "deve estar no formato AAAA-MM, ex.: 2026-12")
 			return
@@ -143,11 +156,31 @@ func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) developerID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := strings.TrimSpace(r.PathValue("developer_id"))
-	if id == "" {
-		h.writeError(w, http.StatusBadRequest, "developer_id", "não pode ser vazio")
+	if problem := service.CheckDeveloperID(id); problem != "" {
+		h.writeError(w, http.StatusBadRequest, "developer_id", problem)
 		return "", false
 	}
 	return id, true
+}
+
+// query lê os parâmetros da URL. r.URL.Query() ignoraria os malformados, e a
+// resposta usaria o valor padrão sem avisar.
+func (h *Handler) query(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		h.writeError(w, http.StatusBadRequest, "", "parâmetros da URL malformados")
+		return nil, false
+	}
+	return values, true
+}
+
+// limitDuration cancela a operação no banco que passar do prazo.
+func limitDuration(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+		defer cancel()
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 // decodeBody exige exatamente um objeto JSON no corpo.
@@ -184,6 +217,9 @@ func (h *Handler) handleError(w http.ResponseWriter, r *http.Request, err error)
 		h.writeError(w, http.StatusNotFound, "developer_id", "nenhum evento encontrado")
 	case errors.Is(err, model.ErrDuplicateEvent):
 		h.writeError(w, http.StatusConflict, "event_id", "já foi registrado")
+	case errors.Is(err, context.DeadlineExceeded):
+		h.logger.ErrorContext(r.Context(), "tempo esgotado", "request_id", requestID(r.Context()), "error", err)
+		h.writeError(w, http.StatusServiceUnavailable, "", "o banco demorou para responder, tente de novo")
 	default:
 		// O detalhe vai para o log; o cliente recebe uma mensagem genérica.
 		h.logger.ErrorContext(r.Context(), "erro interno", "request_id", requestID(r.Context()), "error", err)

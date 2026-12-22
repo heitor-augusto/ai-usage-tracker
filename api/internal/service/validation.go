@@ -16,8 +16,9 @@ const (
 	maxDeveloperIDLength = 128
 
 	// Faixa aceita para valores numéricos. O DynamoDB rejeita números extremos,
-	// e sem esse limite um erro do cliente viraria um 500.
-	minNumber = 1e-9
+	// e sem esse limite um erro do cliente viraria um 500. O mínimo é a menor
+	// casa que o resumo mostra: abaixo dele, um custo apareceria como zero.
+	minNumber = 1e-6
 	maxNumber = 1e15
 )
 
@@ -74,8 +75,8 @@ func parseEvent(in EventInput, now time.Time) (model.Event, error) {
 
 	if s, problem := parseString(in.DeveloperID); problem != "" {
 		fail("developer_id", problem)
-	} else if utf8.RuneCountInString(s) > maxDeveloperIDLength {
-		fail("developer_id", "deve ter no máximo 128 caracteres")
+	} else if problem := CheckDeveloperID(s); problem != "" {
+		fail("developer_id", problem)
 	} else {
 		event.DeveloperID = s
 	}
@@ -114,6 +115,9 @@ func parseEvent(in EventInput, now time.Time) (model.Event, error) {
 		fail("timestamp", "deve estar no formato ISO-8601 com fuso, ex.: 2026-12-15T10:30:00Z")
 	} else if t.After(now) {
 		fail("timestamp", "não pode estar no futuro")
+	} else if t.UTC().Year() < 1 {
+		// Fora de 4 dígitos, o ano quebraria a ordem da sort key.
+		fail("timestamp", "tem um ano inválido")
 	} else {
 		event.Timestamp = t.UTC()
 	}
@@ -122,6 +126,22 @@ func parseEvent(in EventInput, now time.Time) (model.Event, error) {
 		return model.Event{}, &ValidationError{Fields: errs}
 	}
 	return event, nil
+}
+
+// CheckDeveloperID devolve o problema do identificador, ou "" se for válido. É
+// usada na gravação e na consulta, para as duas aceitarem os mesmos valores.
+func CheckDeveloperID(id string) string {
+	switch {
+	case id == "":
+		return "não pode ser vazio"
+	case id == "." || id == "..":
+		// Em uma URL, "." e ".." são navegação entre pastas: o evento seria
+		// gravado, mas nunca poderia ser consultado.
+		return "não pode ser . ou .."
+	case utf8.RuneCountInString(id) > maxDeveloperIDLength:
+		return "deve ter no máximo 128 caracteres"
+	}
+	return ""
 }
 
 func isMissing(raw json.RawMessage) bool {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -136,6 +137,8 @@ func TestListEventsLimit(t *testing.T) {
 		{"?limit=101", http.StatusBadRequest, 0},
 		{"?limit=0", http.StatusBadRequest, 0},
 		{"?limit=abc", http.StatusBadRequest, 0},
+		{"?limit=", http.StatusBadRequest, 0},
+		{"?limit=%ZZ", http.StatusBadRequest, 0},
 	}
 	for _, tt := range tests {
 		repo := &fakeRepository{page: model.EventPage{Items: []model.Event{{EventID: "1"}}}}
@@ -173,6 +176,14 @@ func TestUnknownDeveloper(t *testing.T) {
 		if response := call(t, &fakeRepository{}, "GET", path, ""); response.Code != http.StatusNotFound {
 			t.Errorf("%s: status = %d, esperado 404", path, response.Code)
 		}
+	}
+}
+
+func TestDatabaseTimeout(t *testing.T) {
+	err := fmt.Errorf("listar eventos: %w", context.DeadlineExceeded)
+	response := call(t, &fakeRepository{err: err}, "GET", "/developers/dev-1/events", "")
+	if response.Code != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, esperado 503", response.Code)
 	}
 }
 

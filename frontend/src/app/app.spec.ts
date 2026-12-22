@@ -98,6 +98,46 @@ describe('App', () => {
     expect(text()).toContain('Informe o developer_id');
   });
 
+  it('avisa quando a pessoa não teve consumo no mês', async () => {
+    await search('dev-1');
+    summaryRequest('dev-1').flush({ ...summary, total_events: 0, last_activity: null });
+    eventsRequest('dev-1').flush({ items: [event('a')] });
+    await fixture.whenStable();
+
+    expect(text()).toContain('dev-1 não teve consumo em 2026-12');
+    expect(eventRows()).toBe(1);
+  });
+
+  it('mantém a lista e permite tentar de novo quando carregar mais falha', async () => {
+    await search('dev-1');
+    summaryRequest('dev-1').flush(summary);
+    eventsRequest('dev-1').flush({ items: [event('a')], next_token: 'pagina-2' });
+    await fixture.whenStable();
+
+    element().querySelector<HTMLButtonElement>('app-event-list button')!.click();
+    eventsRequest('dev-1').flush({}, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(eventRows()).toBe(1);
+    expect(element().querySelector('app-event-list [role=alert]')).not.toBeNull();
+    expect(element().querySelector<HTMLButtonElement>('app-event-list button')!.disabled).toBe(
+      false,
+    );
+  });
+
+  it('descarta a próxima página se outra pessoa for consultada', async () => {
+    await search('dev-1');
+    summaryRequest('dev-1').flush(summary);
+    eventsRequest('dev-1').flush({ items: [event('a')], next_token: 'pagina-2' });
+    await fixture.whenStable();
+    element().querySelector<HTMLButtonElement>('app-event-list button')!.click();
+    const nextPage = eventsRequest('dev-1');
+
+    await search('dev-2');
+
+    expect(nextPage.cancelled).toBe(true);
+  });
+
   it('acrescenta a próxima página ao carregar mais', async () => {
     await search('dev-1');
     summaryRequest('dev-1').flush(summary);
