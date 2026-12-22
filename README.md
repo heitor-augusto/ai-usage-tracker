@@ -151,6 +151,11 @@ O `service` depende de uma interface, e não do DynamoDB. Por isso a validação
 
 Usei o Claude (Claude Code) neste projeto. A partir do enunciado do case, ele propôs a arquitetura e a modelagem do DynamoDB e escreveu a primeira versão do código, dos testes, da configuração do Docker e deste README. Ele também executou os testes, subiu o ambiente com `docker compose` e conferiu a tela em um navegador automatizado.
 
-Depois, o Codex (OpenAI) revisou o código, sem alterar nada. O Claude conferiu os achados e corrigiu os que procediam. Os principais foram: uma data extrema que quebrava a listagem de uma pessoa, um `next_token` aceito na consulta de outra pessoa e a tela sem conexão depois de recriar só a API. O que ficou de fora e afeta o uso está nas limitações.
+O Codex (OpenAI) teve dois papéis:
+
+- **Revisor.** Leu o código e apontou problemas. O Claude conferiu cada um e corrigiu os que procediam. Os principais foram: uma data extrema que quebrava a listagem de uma pessoa, um `next_token` aceito na consulta de outra pessoa e a tela sem conexão depois de recriar só a API.
+- **Autor dos ajustes finais.** Escreveu as mudanças do commit `0af1b50`, como os caracteres aceitos no `developer_id`, o teste do prazo de 10 s e os cabeçalhos de segurança. O Claude revisou e testou.
+
+Também foram usadas ferramentas de verificação, que não fazem parte do projeto: Schemathesis (requisições geradas a partir do OpenAPI), OWASP ZAP (ataques simulados), Semgrep e Gitleaks.
 
 <!-- PENDENTE (Heitor): antes de entregar, conte aqui a sua parte com as suas palavras: o que revisou, o que mudou, o que questionou e o que aprendeu. Depois apague este comentário. -->
