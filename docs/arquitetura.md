@@ -87,4 +87,31 @@ sequenceDiagram
   end
 ```
 
+## Produção (proposta)
+
+Este desenho não está implementado. Ele mostra o que mudaria fora do ambiente local: só a porta 443 fica exposta, e a 8080 continua interna.
+
+```mermaid
+flowchart LR
+  user["Navegador"]
+  cli["Sistemas que<br/>enviam eventos"]
+
+  subgraph cloud["AWS"]
+    direction LR
+    lb["Balanceador + WAF<br/>HTTPS :443, limite<br/>de requisições"]
+    subgraph private["Rede privada"]
+      direction LR
+      nginx["nginx<br/>tela e /api"]
+      api["API Go :8080<br/>confere o token"]
+      nginx -->|"HTTP interno"| api
+    end
+    dynamo[("DynamoDB<br/>usage-events")]
+  end
+
+  user -->|"HTTPS"| lb
+  cli -->|"HTTPS + token"| lb
+  lb --> nginx
+  api -->|"HTTPS, role só<br/>desta tabela"| dynamo
+```
+
 As chaves da tabela e os motivos de cada decisão estão no [README](../README.md#modelagem-do-dynamodb).

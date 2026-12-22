@@ -137,10 +137,30 @@ O `service` depende de uma interface, e não do DynamoDB. Por isso a validação
 - **Regras além do case:** `developer_id` com até 128 caracteres, só com letras ASCII (A–Z e a–z), números e os símbolos `.`, `_`, `@` e `-`, diferente de `.` e `..`; valores numéricos entre 0,000001 e 1e15 (o DynamoDB rejeita extremos, e o resumo tem 6 casas) e fuso obrigatório no `timestamp`.
 - **Logs em JSON com `request_id`**, que também volta no cabeçalho `X-Request-ID`. Um erro relatado por alguém pode ser encontrado no log.
 
+## Segurança
+
+O `docker compose` deste projeto é um ambiente local, em HTTP. O case pede a API na porta 8080, e ela só atende a própria máquina.
+
+**O que já existe:**
+
+- **Portas só em `127.0.0.1`.** Tela, API e LocalStack não ficam acessíveis pela rede.
+- **Entrada validada.** Campos, tipos, tamanhos e caracteres são conferidos antes de gravar. O corpo é limitado a 64 KB e cada requisição, a 10 s.
+- **Erros sem detalhes internos.** A causa vai para o log, com o `request_id`.
+- **Cabeçalhos na tela.** Uma CSP só permite scripts da própria origem, e a página não pode ser aberta dentro de outra.
+- **API sem root** no container.
+- **Nenhum segredo no repositório.** As credenciais `test` do compose só servem para o LocalStack.
+
+**O que falta para produção:**
+
+- **HTTPS na porta 443 como única entrada.** O TLS termina em um balanceador. A 8080 fica em rede privada e só recebe tráfego do nginx. O desenho está em [docs/arquitetura.md](docs/arquitetura.md#produção-proposta).
+- **Autenticação e autorização.** Hoje qualquer um pode gravar e consultar qualquer pessoa. A identidade viria de um token, e cada pessoa veria só os próprios dados.
+- **Permissão mínima no DynamoDB.** Uma role com acesso só a essa tabela, no lugar de chaves fixas.
+- **Limite de requisições** por cliente, no WAF do balanceador.
+
 ## Limitações e próximos passos
 
 - **Resumo de quem usa muito.** O tempo cresce com o número de eventos do mês. O próximo passo seria manter um item de totais por pessoa e mês, somado na mesma transação da gravação.
-- **Sem autenticação.** Qualquer um pode gravar e consultar qualquer pessoa. Em produção, a identidade viria de um token.
+- **Sem autenticação nem HTTPS.** O que falta para produção está em [Segurança](#segurança).
 - **Travas não expiram.** Elas ficam na tabela para sempre. Um TTL resolveria, se for aceitável permitir a repetição de um `event_id` muito antigo.
 - **Mesmo `event_id` em requisições simultâneas.** Na AWS real, o DynamoDB pode cancelar uma delas por conflito, e a API responderia 500. Nada é duplicado, e uma nova tentativa recebe a resposta certa, mas o ideal seria a API tentar de novo sozinha.
 - **Primeiro evento durante a consulta.** O resumo faz duas leituras quando o mês está vazio. Se o primeiro evento de alguém chegar entre elas, a resposta sai zerada, e a consulta seguinte já vem certa.
