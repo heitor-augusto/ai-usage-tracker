@@ -1,4 +1,4 @@
-<h2>Eventos mais recentes (todos os meses)</h2>
+<h2 #heading tabindex="-1">Eventos mais recentes (todos os meses)</h2>
 <div class="table-scroll">
   <table>
     <thead>
@@ -26,7 +26,8 @@
   <p class="error" role="alert">{{ error() }}</p>
 }
 @if (hasMore()) {
-  <button type="button" [disabled]="loadingMore()" (click)="loadMore.emit()">
+  <button #moreButton type="button" [attr.aria-disabled]="loadingMore()" (click)="loadMore.emit()">
     {{ loadingMore() ? 'Carregando...' : 'Carregar mais' }}
   </button>
 }
+<div role="status">{{ status() }}</div>

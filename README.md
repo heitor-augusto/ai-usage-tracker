@@ -37,6 +37,7 @@ As datas do seed são relativas ao momento em que ele roda. Assim o mês corrent
 | API, testes unitários | `cd api && go test ./...` | Go 1.25+ |
 | Tela | `cd frontend && npm ci && npm test -- --watch=false` | Node 24.15+ (ou 22.22.3+) |
 | Repositório contra o DynamoDB do LocalStack | `make test-integration` | ambiente no ar, Go e make |
+| Ponta a ponta pelo nginx | `make test-e2e` | Compose no ar, make, Bash, curl e jq |
 
 Sem `DYNAMODB_TEST_ENDPOINT` definida, os testes de integração são pulados.
 

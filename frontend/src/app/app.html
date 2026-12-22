@@ -28,6 +28,7 @@
         [hasMore]="!!view.nextToken"
         [loadingMore]="loadingMore()"
         [error]="loadMoreError()"
+        [status]="loadMoreStatus()"
         (loadMore)="loadMore()"
       />
     }

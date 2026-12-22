@@ -43,6 +43,8 @@ describe('App', () => {
   const element = () => fixture.nativeElement as HTMLElement;
   const text = () => element().textContent ?? '';
   const eventRows = () => element().querySelectorAll('app-event-list tbody tr').length;
+  const loadMoreButton = () => element().querySelector<HTMLButtonElement>('app-event-list button')!;
+  const pageStatus = () => element().querySelector('app-event-list [role=status]');
   const summaryRequest = (id: string) =>
     http.expectOne((r) => r.url === `/api/developers/${id}/summary`);
   const eventsRequest = (id: string) =>
@@ -53,6 +55,13 @@ describe('App', () => {
     input.value = developerId;
     input.dispatchEvent(new Event('input'));
     element().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  }
+
+  async function showFirstPage() {
+    await search('dev-1');
+    summaryRequest('dev-1').flush(summary);
+    eventsRequest('dev-1').flush({ items: [event('a')], next_token: 'pagina-2' });
     await fixture.whenStable();
   }
 
@@ -129,7 +138,9 @@ describe('App', () => {
     eventsRequest('dev-1').flush({ items: [event('a')], next_token: 'pagina-2' });
     await fixture.whenStable();
 
-    element().querySelector<HTMLButtonElement>('app-event-list button')!.click();
+    const button = loadMoreButton();
+    button.focus();
+    button.click();
     eventsRequest('dev-1').flush({}, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
@@ -138,6 +149,12 @@ describe('App', () => {
     expect(element().querySelector<HTMLButtonElement>('app-event-list button')!.disabled).toBe(
       false,
     );
+    expect(button.ownerDocument.activeElement).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('false');
+    button.click();
+    eventsRequest('dev-1').flush({ items: [event('b')] });
+    await fixture.whenStable();
+    expect(eventRows()).toBe(2);
   });
 
   it('descarta a próxima página se outra pessoa for consultada', async () => {
@@ -167,5 +184,62 @@ describe('App', () => {
 
     expect(eventRows()).toBe(2);
     expect(element().querySelector('app-event-list button')).toBeNull();
+  });
+
+  it('anuncia a página intermediária e mantém o foco no botão', async () => {
+    await showFirstPage();
+    const status = pageStatus();
+    expect(status?.textContent?.trim()).toBe('');
+    const button = loadMoreButton();
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.ownerDocument.activeElement).toBe(button);
+    button.click();
+    eventsRequest('dev-1').flush({ items: [event('b'), event('c')], next_token: 'pagina-3' });
+    await fixture.whenStable();
+
+    expect(pageStatus()).toBe(status);
+    expect(status?.textContent?.trim()).toBe('2 eventos carregados.');
+    expect(button.ownerDocument.activeElement).toBe(button);
+  });
+
+  it('anuncia a última página e leva o foco ao título da lista', async () => {
+    await showFirstPage();
+    const button = loadMoreButton();
+    button.focus();
+    button.click();
+    eventsRequest('dev-1').flush({ items: [event('b')] });
+    await fixture.whenStable();
+
+    expect(pageStatus()?.textContent?.trim()).toBe('1 evento carregado. Não há mais eventos.');
+    expect(button.ownerDocument.activeElement).toBe(element().querySelector('app-event-list h2'));
+  });
+
+  it('preserva o foco quando a pessoa sai do botão antes da última página', async () => {
+    await showFirstPage();
+    const button = loadMoreButton();
+    button.focus();
+    button.click();
+    const input = element().querySelector<HTMLInputElement>('#developer-id')!;
+    input.focus();
+    eventsRequest('dev-1').flush({ items: [event('b')] });
+    await fixture.whenStable();
+
+    expect(input.ownerDocument.activeElement).toBe(input);
+  });
+
+  it('limpa o aviso da paginação em uma nova consulta', async () => {
+    await showFirstPage();
+    loadMoreButton().click();
+    eventsRequest('dev-1').flush({ items: [event('b')] });
+    await fixture.whenStable();
+    expect(pageStatus()?.textContent).toContain('1 evento carregado');
+
+    await showFirstPage();
+
+    expect(pageStatus()?.textContent?.trim()).toBe('');
   });
 });

@@ -38,6 +38,7 @@ export class App {
   protected readonly state = signal<ViewState>({ status: 'idle' });
   protected readonly loadingMore = signal(false);
   protected readonly loadMoreError = signal<string | null>(null);
+  protected readonly loadMoreStatus = signal('');
 
   constructor() {
     // switchMap cancela a consulta anterior quando uma nova começa. Sem isso,
@@ -52,6 +53,7 @@ export class App {
 
   protected search(query: UsageQuery): void {
     this.loadMoreError.set(null);
+    this.loadMoreStatus.set('');
     this.loadingMore.set(false);
     this.searches.next(query);
   }
@@ -63,6 +65,7 @@ export class App {
     }
     this.loadingMore.set(true);
     this.loadMoreError.set(null);
+    this.loadMoreStatus.set('');
 
     this.api
       .getEvents(current.developerId, PAGE_SIZE, current.nextToken)
@@ -74,6 +77,9 @@ export class App {
             events: [...current.events, ...page.items],
             nextToken: page.next_token,
           });
+          const count = page.items.length;
+          const loaded = count === 1 ? '1 evento carregado.' : `${count} eventos carregados.`;
+          this.loadMoreStatus.set(page.next_token ? loaded : `${loaded} Não há mais eventos.`);
           this.loadingMore.set(false);
         },
         error: (error: unknown) => {
