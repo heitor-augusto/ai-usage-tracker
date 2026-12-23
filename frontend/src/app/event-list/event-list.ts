@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, ElementRef, OnChanges, input, output, viewChild } from '@angular/core';
 
-import { TOOLS, UsageEvent } from '../usage/usage.models';
+import { TOOLS, ToolInfo, UsageEvent, unitFor } from '../usage/usage.models';
 
 @Component({
   selector: 'app-event-list',
@@ -28,7 +28,9 @@ export class EventList implements OnChanges {
     }
   }
 
-  protected tool(id: string) {
-    return TOOLS.find((tool) => tool.id === id) ?? { name: id, unit: '' };
+  protected readonly unitFor = unitFor;
+
+  protected tool(id: string): ToolInfo {
+    return TOOLS.find((tool) => tool.id === id) ?? { name: id, unit: '', unitPlural: '' };
   }
 }

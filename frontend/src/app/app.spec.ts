@@ -98,19 +98,24 @@ describe('App', () => {
     expect(text()).toContain('Nenhum evento encontrado para dev-x');
   });
 
-  it('mostra ferramenta desconhecida pelo id e sem unidade', async () => {
+  it('mostra a unidade no singular ou plural, e ferramenta desconhecida pelo id', async () => {
     await search('dev-1');
     summaryRequest('dev-1').flush(summary);
     eventsRequest('dev-1').flush({
-      items: [{ ...event('a'), tool: 'outra-ferramenta' }, event('b')],
+      items: [
+        { ...event('a'), tool: 'outra-ferramenta' },
+        { ...event('b'), quantity: 2 },
+        event('c'),
+      ],
     });
     await fixture.whenStable();
 
     const rows = element().querySelectorAll<HTMLTableRowElement>('app-event-list tbody tr');
-    expect(rows.length).toBe(2);
+    expect(rows.length).toBe(3);
     expect(rows[0].cells[1].textContent?.trim()).toBe('outra-ferramenta');
     expect(rows[0].cells[2].textContent?.trim()).toBe('1');
-    expect(rows[1].cells[2].textContent?.trim()).toBe('1 ACUs');
+    expect(rows[1].cells[2].textContent?.trim()).toBe('2 ACUs');
+    expect(rows[2].cells[2].textContent?.trim()).toBe('1 ACU');
   });
 
   it('mostra o erro e permite consultar de novo', async () => {
@@ -214,7 +219,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(pageStatus()).toBe(status);
-    expect(status?.textContent?.trim()).toBe('2 eventos carregados.');
+    expect(status?.textContent?.trim()).toBe('2 novos eventos carregados (3 no total).');
     expect(button.ownerDocument.activeElement).toBe(button);
   });
 
@@ -226,7 +231,9 @@ describe('App', () => {
     eventsRequest('dev-1').flush({ items: [event('b')] });
     await fixture.whenStable();
 
-    expect(pageStatus()?.textContent?.trim()).toBe('1 evento carregado. Não há mais eventos.');
+    expect(pageStatus()?.textContent?.trim()).toBe(
+      '1 novo evento carregado (2 no total). Não há mais eventos.',
+    );
     expect(button.ownerDocument.activeElement).toBe(element().querySelector('app-event-list h2'));
   });
 
@@ -248,7 +255,7 @@ describe('App', () => {
     loadMoreButton().click();
     eventsRequest('dev-1').flush({ items: [event('b')] });
     await fixture.whenStable();
-    expect(pageStatus()?.textContent).toContain('1 evento carregado');
+    expect(pageStatus()?.textContent).toContain('1 novo evento carregado');
 
     await showFirstPage();
 

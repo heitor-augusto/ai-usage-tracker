@@ -10,7 +10,7 @@
     <dd>{{ summary().total_events | number }}</dd>
   </div>
   <div class="card">
-    <dt>Última atividade no mês (UTC)</dt>
+    <dt>Última atividade (UTC)</dt>
     <dd>{{ (summary().last_activity | date: 'dd/MM/yyyy HH:mm' : 'UTC') ?? 'Nenhuma' }}</dd>
   </div>
 </dl>
@@ -31,7 +31,9 @@
         @let usage = summary().by_tool[tool.id];
         <tr>
           <td>{{ tool.name }}</td>
-          <td class="number">{{ usage.quantity | number: '1.0-6' }} {{ tool.unit }}</td>
+          <td class="number">
+            {{ usage.quantity | number: '1.0-6' }} {{ unitFor(tool, usage.quantity) }}
+          </td>
           <td class="number">{{ usage.cost_usd | currency: 'USD' : 'symbol' : '1.2-6' }}</td>
           <td class="number">{{ usage.events | number }}</td>
         </tr>

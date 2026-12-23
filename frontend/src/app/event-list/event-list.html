@@ -14,7 +14,10 @@
         <tr>
           <td>{{ event.timestamp | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }}</td>
           <td>{{ tool(event.tool).name }}</td>
-          <td class="number">{{ event.quantity | number: '1.0-6' }} {{ tool(event.tool).unit }}</td>
+          <td class="number">
+            {{ event.quantity | number: '1.0-6' }}
+            {{ unitFor(tool(event.tool), event.quantity) }}
+          </td>
           <td class="number">{{ event.cost_usd | currency: 'USD' : 'symbol' : '1.2-6' }}</td>
         </tr>
       }

@@ -78,7 +78,11 @@ export class App {
             nextToken: page.next_token,
           });
           const count = page.items.length;
-          const loaded = count === 1 ? '1 evento carregado.' : `${count} eventos carregados.`;
+          const total = current.events.length + count;
+          const loaded =
+            count === 1
+              ? `1 novo evento carregado (${total} no total).`
+              : `${count} novos eventos carregados (${total} no total).`;
           this.loadMoreStatus.set(page.next_token ? loaded : `${loaded} Não há mais eventos.`);
           this.loadingMore.set(false);
         },

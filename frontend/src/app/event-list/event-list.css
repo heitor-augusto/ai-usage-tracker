@@ -1,3 +1,8 @@
+/* O título recebe o foco no fim da lista: o contorno fica só em volta do texto. */
+h2 {
+  width: fit-content;
+}
+
 button {
   margin-top: 1rem;
 }

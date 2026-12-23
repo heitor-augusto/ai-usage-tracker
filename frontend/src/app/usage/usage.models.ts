@@ -33,9 +33,19 @@ export interface UsageQuery {
   month: string;
 }
 
+export interface ToolInfo {
+  name: string;
+  unit: string;
+  unitPlural: string;
+}
+
 /** Nome e unidade de cada ferramenta, na ordem em que aparecem na tela. */
-export const TOOLS: readonly { id: Tool; name: string; unit: string }[] = [
-  { id: 'devin', name: 'Devin', unit: 'ACUs' },
-  { id: 'copilot', name: 'GitHub Copilot', unit: 'requisições' },
-  { id: 'bedrock', name: 'Amazon Bedrock', unit: 'tokens' },
+export const TOOLS: readonly (ToolInfo & { id: Tool })[] = [
+  { id: 'devin', name: 'Devin', unit: 'ACU', unitPlural: 'ACUs' },
+  { id: 'copilot', name: 'GitHub Copilot', unit: 'requisição', unitPlural: 'requisições' },
+  { id: 'bedrock', name: 'Amazon Bedrock', unit: 'token', unitPlural: 'tokens' },
 ];
+
+export function unitFor(tool: ToolInfo, quantity: number): string {
+  return quantity === 1 ? tool.unit : tool.unitPlural;
+}
