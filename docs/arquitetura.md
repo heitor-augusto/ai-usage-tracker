@@ -91,28 +91,12 @@ sequenceDiagram
 
 Este desenho é uma proposta e não está implementado. A única entrada pública é a porta 443, com HTTPS. A 8080 existe só na rede interna.
 
-```mermaid
-flowchart LR
-  user["Navegador"]
-  cli["Sistemas que<br/>enviam eventos"]
+![Proposta para produção: a entrada é só por HTTPS na porta 443, em um balanceador com WAF. O nginx e a API rodam em uma rede privada, e a API acessa o DynamoDB, o login e o CloudWatch.](arquitetura-producao.png)
 
-  subgraph aws["AWS"]
-    direction LR
-    lb["Balanceador + WAF<br/>HTTPS :443, limite<br/>de requisições"]
-    subgraph priv["rede privada, sem acesso direto da internet"]
-      direction LR
-      nginx["nginx<br/>tela e /api"]
-      api["API Go :8080<br/>confere o token"]
-      nginx -->|"/api"| api
-    end
-    dynamo[("DynamoDB")]
-  end
-
-  user -->|"HTTPS 443"| lb
-  cli -->|"HTTPS 443 + token"| lb
-  lb --> nginx
-  api -->|"HTTPS, role do IAM"| dynamo
-```
+- **Login:** quem usa a tela e os sistemas que enviam eventos recebem um token do provedor de identidade. A API confere esse token em cada requisição.
+- **Onde roda:** nginx e API em contêineres no ECS Fargate, em duas zonas, para continuar no ar se uma delas falhar.
+- **Monitoramento:** os logs em JSON que a API já gera, com `request_id`, iriam para o CloudWatch, junto com as métricas.
+- **Alternativa:** servir a tela pelo S3 com CloudFront e mandar `/api` direto para a API. Isso dispensa o nginx, mas muda mais o que já existe.
 
 O que já está implementado e o que falta está em [Segurança](../README.md#segurança), no README.
 

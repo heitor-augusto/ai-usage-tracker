@@ -18,7 +18,7 @@ export class SearchForm {
     // Mês corrente em UTC, o mesmo critério que a API usa.
     month: [
       new Date().toISOString().slice(0, 7),
-      [Validators.required, Validators.pattern(/^\d{4}-\d{2}$/)],
+      [Validators.required, Validators.pattern(/^\d{4}-(0[1-9]|1[0-2])$/)],
     ],
   });
 

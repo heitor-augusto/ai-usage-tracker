@@ -65,6 +65,18 @@ describe('App', () => {
     await fixture.whenStable();
   }
 
+  it('recusa um mês que não existe sem chamar a API', async () => {
+    const month = element().querySelector<HTMLInputElement>('#month')!;
+    // Navegadores sem seletor de mês tratam o campo como texto.
+    month.type = 'text';
+    month.value = '2026-13';
+    month.dispatchEvent(new Event('input'));
+    await search('dev-1');
+
+    http.expectNone(() => true);
+    expect(text()).toContain('Informe o mês no formato AAAA-MM');
+  });
+
   it('mostra carregando e depois os dados', async () => {
     await search('dev-1');
     expect(text()).toContain('Carregando');
