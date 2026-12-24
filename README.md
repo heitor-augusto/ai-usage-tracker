@@ -171,6 +171,7 @@ O desenho está em [docs/arquitetura.md](docs/arquitetura.md#proposta-para-produ
 
 - **Resumo de quem usa muito.** O tempo cresce com o número de eventos do mês. O próximo passo seria manter um item de totais por pessoa e mês, somado na mesma transação da gravação.
 - **Sem autenticação.** Qualquer um pode gravar e consultar qualquer pessoa. A proposta para produção está em [Segurança](#segurança).
+- **Mede, mas não controla.** Não há cota nem visão do time, só a consulta de uma pessoa por vez. O próximo passo seria guardar um limite por pessoa e mês e mostrar quanto ainda resta. Quem cuida do time veria todos juntos, inclusive quem não usou nada. Para isso, faltam um cadastro de pessoas e outra forma de consulta, porque as chaves atuais só buscam por pessoa.
 - **Travas não expiram.** Elas ficam na tabela para sempre. Um TTL resolveria, se for aceitável permitir a repetição de um `event_id` muito antigo.
 - **Mesmo `event_id` em requisições simultâneas.** Na AWS real, o DynamoDB pode cancelar uma delas por conflito, e a API responderia 500. Nada é duplicado, e uma nova tentativa recebe a resposta certa, mas o ideal seria a API tentar de novo sozinha.
 - **Primeiro evento durante a consulta.** O resumo faz duas leituras quando o mês está vazio. Se o primeiro evento de alguém chegar entre elas, a resposta sai zerada, e a consulta seguinte já vem certa.
