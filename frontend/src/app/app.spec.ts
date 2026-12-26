@@ -42,6 +42,7 @@ describe('App', () => {
 
   const element = () => fixture.nativeElement as HTMLElement;
   const text = () => element().textContent ?? '';
+  const summaryTitle = () => element().querySelector('app-usage-summary h2')?.textContent;
   const eventRows = () => element().querySelectorAll('app-event-list tbody tr').length;
   const loadMoreButton = () => element().querySelector<HTMLButtonElement>('app-event-list button')!;
   const pageStatus = () => element().querySelector('app-event-list [role=status]');
@@ -78,16 +79,36 @@ describe('App', () => {
   });
 
   it('mostra carregando e depois os dados', async () => {
+    const month = element().querySelector<HTMLInputElement>('#month')!;
+    month.value = '2026-11';
+    month.dispatchEvent(new Event('input'));
     await search('dev-1');
     expect(text()).toContain('Carregando');
 
-    summaryRequest('dev-1').flush(summary);
+    summaryRequest('dev-1').flush({ ...summary, developer_id: 'dev-123' });
     eventsRequest('dev-1').flush({ items: [event('a')] });
     await fixture.whenStable();
 
     expect(text()).not.toContain('Carregando');
+    expect(summaryTitle()).toBe('Resumo de dev-123 em 2026-12');
     expect(text()).toContain('42.50');
     expect(eventRows()).toBe(1);
+  });
+
+  it('mantém o título do resumo ao editar os campos sem consultar', async () => {
+    await showFirstPage();
+    expect(summaryTitle()).toBe('Resumo de dev-1 em 2026-12');
+
+    const developer = element().querySelector<HTMLInputElement>('#developer-id')!;
+    developer.value = 'dev-2';
+    developer.dispatchEvent(new Event('input'));
+    const month = element().querySelector<HTMLInputElement>('#month')!;
+    month.value = '2026-11';
+    month.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    http.expectNone(() => true);
+    expect(summaryTitle()).toBe('Resumo de dev-1 em 2026-12');
   });
 
   it('mostra o estado vazio quando a API responde 404', async () => {

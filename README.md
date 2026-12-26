@@ -20,8 +20,13 @@ Os diagramas de componentes, gravação e consulta estão em [docs/arquitetura.m
 Pré-requisito: Docker com Compose v2.
 
 ```bash
-docker compose up --build     # sobe LocalStack, cria a tabela, sobe a API e a tela
-./scripts/seed.sh             # em outro terminal: dados de demonstração (precisa de bash e curl)
+docker compose up --build -d --wait
+```
+
+Só rode o seed depois que o comando acima terminar com sucesso, com a tabela criada e os serviços prontos. O seed carrega os dados de demonstração e precisa de Bash e curl.
+
+```bash
+./scripts/seed.sh
 ```
 
 Abra <http://localhost:4200> e consulte `dev-123`, `dev-456` ou `dev-789`.
@@ -29,11 +34,11 @@ Abra <http://localhost:4200> e consulte `dev-123`, `dev-456` ou `dev-789`.
 Se uma porta já estiver em uso no seu computador, troque com `API_PORT`, `WEB_PORT` ou `LOCALSTACK_PORT`. O seed precisa saber o novo endereço da API:
 
 ```bash
-API_PORT=18080 docker compose up --build
-API_URL=http://localhost:18080 ./scripts/seed.sh
+API_PORT=18080 docker compose up --build -d --wait &&
+  API_URL=http://localhost:18080 ./scripts/seed.sh
 ```
 
-Para encerrar e apagar os dados: `docker compose down -v`. O LocalStack não guarda os dados entre reinícios, então rode o seed de novo sempre que subir o ambiente.
+Para acompanhar os logs, use `docker compose logs -f`. Para encerrar e apagar os dados, use `docker compose down -v`. O LocalStack não guarda os dados entre reinícios, então rode o seed de novo sempre que subir o ambiente.
 
 As datas do seed são relativas ao momento em que ele roda. Assim o mês corrente sempre tem dados, exceto nas primeiras horas do mês.
 

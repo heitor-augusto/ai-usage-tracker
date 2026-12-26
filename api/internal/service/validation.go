@@ -24,6 +24,9 @@ const (
 
 var developerIDPattern = regexp.MustCompile(`^[A-Za-z0-9._@-]+$`)
 
+// O time.Parse aceita 24 horas ou 60 minutos no deslocamento do fuso.
+var timestampZonePattern = regexp.MustCompile(`(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$`)
+
 // EventInput é o corpo do POST /events ainda sem conversão de tipos.
 //
 // Os campos são json.RawMessage para que cada um seja convertido separadamente.
@@ -113,7 +116,7 @@ func parseEvent(in EventInput, now time.Time) (model.Event, error) {
 
 	if s, problem := parseString(in.Timestamp); problem != "" {
 		fail("timestamp", problem)
-	} else if t, err := time.Parse(time.RFC3339, s); err != nil {
+	} else if t, err := time.Parse(time.RFC3339, s); err != nil || !timestampZonePattern.MatchString(s) {
 		fail("timestamp", "deve estar no formato ISO-8601 com fuso, ex.: 2026-12-15T10:30:00Z")
 	} else if t.After(now) {
 		fail("timestamp", "não pode estar no futuro")
