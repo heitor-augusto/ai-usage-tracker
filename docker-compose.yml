@@ -21,8 +21,8 @@ services:
       retries: 20
 
   api:
-    # Baixa a imagem do Docker Hub. Com --build, ou se ela não existir, monta daqui.
-    image: ${DOCKERHUB_USER:-heitoraugusto}/ai-usage-tracker-api:${IMAGE_TAG:-latest}
+    # Usa a imagem local ou a do Docker Hub. O build serve para gerar uma nova.
+    image: heitoraugusto/ai-usage-tracker-api:latest
     build: ./api
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
@@ -44,7 +44,7 @@ services:
       retries: 10
 
   frontend:
-    image: ${DOCKERHUB_USER:-heitoraugusto}/ai-usage-tracker-frontend:${IMAGE_TAG:-latest}
+    image: heitoraugusto/ai-usage-tracker-frontend:latest
     build: ./frontend
     ports:
       - "127.0.0.1:${WEB_PORT:-4200}:80"
