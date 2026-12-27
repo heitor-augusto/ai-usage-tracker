@@ -1,7 +1,7 @@
 .PHONY: up down seed test test-integration test-e2e
 
 up: ## Sobe tudo e espera ficar pronto
-	docker compose up --build -d --wait
+	docker compose up -d --wait
 
 down: ## Derruba tudo e apaga os dados
 	docker compose down -v
