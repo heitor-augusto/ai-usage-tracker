@@ -23,8 +23,6 @@ Pré-requisito: Docker com Compose v2. Os comandos desta seção funcionam no Po
 docker compose up -d --wait
 ```
 
-O Compose baixa do Docker Hub as imagens da API e da tela. Para montar as imagens a partir do código desta pasta, use `docker compose up --build -d --wait`.
-
 Só rode o seed depois que o comando acima terminar com sucesso, com a tabela criada e os serviços prontos. Ele carrega os dados de demonstração e roda dentro do contêiner do LocalStack, então não precisa de nada instalado no computador:
 
 ```bash
@@ -33,43 +31,18 @@ docker compose exec -e API_URL=http://api:8080 localstack bash /opt/seed.sh
 
 Abra <http://localhost:4200> e consulte `dev-123`, `dev-456` ou `dev-789`.
 
-Se uma porta já estiver em uso no seu computador, crie um arquivo `.env` na raiz do projeto com `API_PORT`, `WEB_PORT` ou `LOCALSTACK_PORT`, por exemplo `API_PORT=18080`. O comando do seed não muda.
-
 Para acompanhar os logs, use `docker compose logs -f`. Para encerrar e apagar os dados, use `docker compose down -v`. O LocalStack não guarda os dados entre reinícios, então rode o seed de novo sempre que subir o ambiente.
 
 As datas do seed são relativas ao momento em que ele roda. Assim o mês corrente sempre tem dados, exceto nas primeiras horas do mês.
-
-## Publicar as imagens no Docker Hub
-
-O Compose usa as imagens `heitoraugusto/ai-usage-tracker-api` e `heitoraugusto/ai-usage-tracker-frontend`, com a tag `latest`. Para publicar em outra conta ou com outra tag, defina `DOCKERHUB_USER` ou `IMAGE_TAG` em um arquivo `.env` na raiz do projeto, que o Git ignora.
-
-Entre na sua conta, gere as imagens e envie:
-
-```bash
-docker login
-docker compose build
-docker compose push api frontend
-```
-
-As imagens saem na arquitetura do computador que as gerou. Em outra, como um Mac com Apple Silicon, use `--build`.
-
-## Como testar
-
-| O quê | Comando | Precisa de |
-|---|---|---|
-| API, testes unitários | `cd api && go test ./...` | Go 1.25+ |
-| Tela | `cd frontend && npm ci && npm test -- --watch=false` | Node 24.15+ (ou 22.22.3+) |
-| Repositório contra o DynamoDB do LocalStack | `make test-integration` | ambiente no ar, Go e make |
-| Ponta a ponta pelo nginx | `make test-e2e` | Compose no ar, make, Bash, curl e jq |
-
-Os comandos com `make` são para Linux, macOS ou WSL. Sem `DYNAMODB_TEST_ENDPOINT` definida, os testes de integração são pulados.
 
 ## Uso da API
 
 A especificação completa está em [docs/openapi.yaml](docs/openapi.yaml). Os exemplos abaixo usam a sintaxe do Bash e do zsh.
 
+### 1. Criar um evento
+
 ```bash
-# Registrar um evento: 201
+# 201
 curl -i -X POST http://localhost:8080/events -H 'Content-Type: application/json' -d '{
   "event_id": "8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c",
   "developer_id": "dev-123",
@@ -78,19 +51,43 @@ curl -i -X POST http://localhost:8080/events -H 'Content-Type: application/json'
   "cost_usd": 28.13,
   "timestamp": "2026-12-15T10:30:00Z"
 }'
+```
 
-# Evento inválido: 400 com todos os erros
-curl -i -X POST http://localhost:8080/events -H 'Content-Type: application/json' \
-  -d '{"tool": "chatgpt", "quantity": 0}'
+### 2. Consultar o que foi gravado
 
+```bash
 # Eventos, do mais recente para o mais antigo
 curl 'http://localhost:8080/developers/dev-123/events?limit=5'
 
 # Resumo do mês
 curl 'http://localhost:8080/developers/dev-123/summary?month=2026-12'
-
-curl http://localhost:8080/health
 ```
+
+### 3. Ver as respostas de erro
+
+```bash
+# Evento inválido: 400 com todos os erros
+curl -i -X POST http://localhost:8080/events -H 'Content-Type: application/json' \
+  -d '{"tool": "chatgpt", "quantity": 0}'
+
+# O mesmo event_id de novo: 409
+curl -i -X POST http://localhost:8080/events -H 'Content-Type: application/json' -d '{
+  "event_id": "8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c",
+  "developer_id": "dev-123",
+  "tool": "devin",
+  "quantity": 1,
+  "cost_usd": 1,
+  "timestamp": "2026-12-15T10:30:00Z"
+}'
+
+# Mês inválido: 400
+curl -i 'http://localhost:8080/developers/dev-123/summary?month=2026-13'
+
+# Pessoa sem nenhum evento: 404
+curl -i 'http://localhost:8080/developers/dev-000/summary?month=2026-12'
+```
+
+Para conferir se a API e o banco estão no ar: `curl http://localhost:8080/health`.
 
 | Status | Quando |
 |---|---|
@@ -112,6 +109,28 @@ Quando há mais eventos, a listagem devolve `next_token`. Envie esse valor em `?
 | `DYNAMODB_ENDPOINT` | vazio (AWS real) | Endereço do DynamoDB |
 | `DYNAMODB_TABLE` | `usage-events` | Nome da tabela |
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | nenhum | Lidas pelo SDK da AWS |
+
+## Publicar as imagens no Docker Hub
+
+São duas imagens: `heitoraugusto/ai-usage-tracker-api:latest` e `heitoraugusto/ai-usage-tracker-frontend:latest`.
+
+```bash
+docker login
+docker compose build
+docker push heitoraugusto/ai-usage-tracker-api:latest
+docker push heitoraugusto/ai-usage-tracker-frontend:latest
+```
+
+## Como testar
+
+| O quê | Comando | Precisa de |
+|---|---|---|
+| API, testes unitários | `cd api && go test ./...` | Go 1.25+ |
+| Tela | `cd frontend && npm ci && npm test -- --watch=false` | Node 24.15+ (ou 22.22.3+) |
+| Repositório contra o DynamoDB do LocalStack | `make test-integration` | ambiente no ar, Go e make |
+| Ponta a ponta pelo nginx | `make test-e2e` | Compose no ar, make, Bash, curl e jq |
+
+Os comandos com `make` são para Linux, macOS ou WSL. Sem `DYNAMODB_TEST_ENDPOINT` definida, os testes de integração são pulados.
 
 ## Modelagem do DynamoDB
 
