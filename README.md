@@ -117,13 +117,13 @@ Quando há mais eventos, a listagem devolve `next_token`. Envie esse valor em `?
 
 ## Publicar as imagens no Docker Hub
 
-São duas imagens: `heitoraugusto/ai-usage-tracker-api:latest` e `heitoraugusto/ai-usage-tracker-frontend:latest`.
+São duas imagens: `heitoraugusto/aiusagetrackerapi:latest` e `heitoraugusto/aiusagetrackerfrontend:latest`.
 
 ```bash
 docker login
 docker compose build
-docker push heitoraugusto/ai-usage-tracker-api:latest
-docker push heitoraugusto/ai-usage-tracker-frontend:latest
+docker push heitoraugusto/aiusagetrackerapi:latest
+docker push heitoraugusto/aiusagetrackerfrontend:latest
 ```
 
 ## Como testar

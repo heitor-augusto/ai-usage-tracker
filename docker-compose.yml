@@ -22,7 +22,7 @@ services:
 
   api:
     # Usa a imagem local ou a do Docker Hub. O build serve para gerar uma nova.
-    image: heitoraugusto/ai-usage-tracker-api:latest
+    image: heitoraugusto/aiusagetrackerapi:latest
     build: ./api
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
@@ -44,7 +44,7 @@ services:
       retries: 10
 
   frontend:
-    image: heitoraugusto/ai-usage-tracker-frontend:latest
+    image: heitoraugusto/aiusagetrackerfrontend:latest
     build: ./frontend
     ports:
       - "127.0.0.1:${WEB_PORT:-4200}:80"
