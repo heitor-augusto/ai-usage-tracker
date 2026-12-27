@@ -87,7 +87,12 @@ curl -i 'http://localhost:8080/developers/dev-123/summary?month=2026-13'
 curl -i 'http://localhost:8080/developers/dev-000/summary?month=2026-12'
 ```
 
-Para conferir se a API e o banco estão no ar: `curl http://localhost:8080/health`.
+### 4. Conferir a saúde da API
+
+```bash
+# API e banco no ar: 200. Sem acesso ao DynamoDB: 503
+curl -i http://localhost:8080/health
+```
 
 | Status | Quando |
 |---|---|
