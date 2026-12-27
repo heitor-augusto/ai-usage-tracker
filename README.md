@@ -17,30 +17,46 @@ Os diagramas de componentes, gravação e consulta estão em [docs/arquitetura.m
 
 ## Como rodar
 
-Pré-requisito: Docker com Compose v2.
+Pré-requisito: Docker com Compose v2. Os comandos desta seção funcionam no PowerShell, no Bash e no zsh.
 
 ```bash
-docker compose up --build -d --wait
+docker compose up -d --wait
 ```
 
-Só rode o seed depois que o comando acima terminar com sucesso, com a tabela criada e os serviços prontos. O seed carrega os dados de demonstração e precisa de Bash e curl.
+O Compose baixa do Docker Hub as imagens da API e da tela. Para montar as imagens a partir do código desta pasta, use `docker compose up --build -d --wait`.
+
+Só rode o seed depois que o comando acima terminar com sucesso, com a tabela criada e os serviços prontos. Ele carrega os dados de demonstração e roda dentro do contêiner do LocalStack, então não precisa de nada instalado no computador:
 
 ```bash
-./scripts/seed.sh
+docker compose exec -e API_URL=http://api:8080 localstack bash /opt/seed.sh
 ```
 
 Abra <http://localhost:4200> e consulte `dev-123`, `dev-456` ou `dev-789`.
 
-Se uma porta já estiver em uso no seu computador, troque com `API_PORT`, `WEB_PORT` ou `LOCALSTACK_PORT`. O seed precisa saber o novo endereço da API:
-
-```bash
-API_PORT=18080 docker compose up --build -d --wait &&
-  API_URL=http://localhost:18080 ./scripts/seed.sh
-```
+Se uma porta já estiver em uso no seu computador, crie um arquivo `.env` na raiz do projeto com `API_PORT`, `WEB_PORT` ou `LOCALSTACK_PORT`, por exemplo `API_PORT=18080`. O comando do seed não muda.
 
 Para acompanhar os logs, use `docker compose logs -f`. Para encerrar e apagar os dados, use `docker compose down -v`. O LocalStack não guarda os dados entre reinícios, então rode o seed de novo sempre que subir o ambiente.
 
 As datas do seed são relativas ao momento em que ele roda. Assim o mês corrente sempre tem dados, exceto nas primeiras horas do mês.
+
+## Publicar as imagens no Docker Hub
+
+Crie um arquivo `.env` na raiz do projeto com o seu usuário do Docker Hub. O Git ignora esse arquivo.
+
+```
+DOCKERHUB_USER=seu-usuario
+IMAGE_TAG=latest
+```
+
+Entre na sua conta, gere as imagens e envie:
+
+```bash
+docker login
+docker compose build
+docker compose push api frontend
+```
+
+São publicadas `seu-usuario/ai-usage-tracker-api` e `seu-usuario/ai-usage-tracker-frontend`. As imagens saem na arquitetura do computador que as gerou. Em outra, como um Mac com Apple Silicon, use `--build`.
 
 ## Como testar
 
@@ -51,11 +67,11 @@ As datas do seed são relativas ao momento em que ele roda. Assim o mês corrent
 | Repositório contra o DynamoDB do LocalStack | `make test-integration` | ambiente no ar, Go e make |
 | Ponta a ponta pelo nginx | `make test-e2e` | Compose no ar, make, Bash, curl e jq |
 
-Sem `DYNAMODB_TEST_ENDPOINT` definida, os testes de integração são pulados.
+Os comandos com `make` são para Linux, macOS ou WSL. Sem `DYNAMODB_TEST_ENDPOINT` definida, os testes de integração são pulados.
 
 ## Uso da API
 
-A especificação completa está em [docs/openapi.yaml](docs/openapi.yaml).
+A especificação completa está em [docs/openapi.yaml](docs/openapi.yaml). Os exemplos abaixo usam a sintaxe do Bash e do zsh.
 
 ```bash
 # Registrar um evento: 201
