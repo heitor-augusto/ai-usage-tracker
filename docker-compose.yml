@@ -11,6 +11,8 @@ services:
       AWS_DEFAULT_REGION: us-east-1
     volumes:
       - ./infra/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+      # O seed roda dentro deste contêiner, que já tem Bash e curl.
+      - ./scripts/seed.sh:/opt/seed.sh:ro
     healthcheck:
       # Só fica saudável depois que a tabela existe.
       test: ["CMD-SHELL", "awslocal dynamodb describe-table --table-name $$DYNAMODB_TABLE"]
@@ -19,6 +21,8 @@ services:
       retries: 20
 
   api:
+    # Baixa a imagem do Docker Hub. Com --build, ou se ela não existir, monta daqui.
+    image: ${DOCKERHUB_USER:-heitoraugusto}/ai-usage-tracker-api:${IMAGE_TAG:-latest}
     build: ./api
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
@@ -40,6 +44,7 @@ services:
       retries: 10
 
   frontend:
+    image: ${DOCKERHUB_USER:-heitoraugusto}/ai-usage-tracker-frontend:${IMAGE_TAG:-latest}
     build: ./frontend
     ports:
       - "127.0.0.1:${WEB_PORT:-4200}:80"
