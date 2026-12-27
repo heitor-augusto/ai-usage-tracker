@@ -41,12 +41,7 @@ As datas do seed são relativas ao momento em que ele roda. Assim o mês corrent
 
 ## Publicar as imagens no Docker Hub
 
-Crie um arquivo `.env` na raiz do projeto com o seu usuário do Docker Hub. O Git ignora esse arquivo.
-
-```
-DOCKERHUB_USER=seu-usuario
-IMAGE_TAG=latest
-```
+O Compose usa as imagens `heitoraugusto/ai-usage-tracker-api` e `heitoraugusto/ai-usage-tracker-frontend`, com a tag `latest`. Para publicar em outra conta ou com outra tag, defina `DOCKERHUB_USER` ou `IMAGE_TAG` em um arquivo `.env` na raiz do projeto, que o Git ignora.
 
 Entre na sua conta, gere as imagens e envie:
 
@@ -56,7 +51,7 @@ docker compose build
 docker compose push api frontend
 ```
 
-São publicadas `seu-usuario/ai-usage-tracker-api` e `seu-usuario/ai-usage-tracker-frontend`. As imagens saem na arquitetura do computador que as gerou. Em outra, como um Mac com Apple Silicon, use `--build`.
+As imagens saem na arquitetura do computador que as gerou. Em outra, como um Mac com Apple Silicon, use `--build`.
 
 ## Como testar
 
