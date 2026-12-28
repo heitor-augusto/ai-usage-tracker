@@ -219,6 +219,7 @@ O desenho está em [docs/arquitetura.md](docs/arquitetura.md#proposta-para-produ
 - **Rota inexistente e método errado** respondem 404 e 405 em texto, pelo roteador do Go, e não no formato de erro da API.
 - **Valores em `float64`.** Suficiente para acompanhar consumo. Para cobrança, eu usaria um tipo decimal.
 - **Seletor de mês.** Alguns navegadores não têm o seletor nativo e mostram um campo de texto (AAAA-MM).
+- **"Próxima página" na listagem.** Com mais tempo, eu trocaria o "Carregar mais" por uma navegação por páginas, com "Próxima página".
 
 ## Como usei IA
 
