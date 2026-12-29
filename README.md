@@ -232,4 +232,23 @@ O Codex (OpenAI) teve dois papéis:
 
 Também foram usadas ferramentas de verificação, que não fazem parte do projeto: Schemathesis (requisições geradas a partir do OpenAPI), OWASP ZAP (ataques simulados), Semgrep e Gitleaks.
 
-<!-- PENDENTE (Heitor): antes de entregar, conte aqui a sua parte com as suas palavras: o que revisou, o que mudou, o que questionou e o que aprendeu. Depois apague este comentário. -->
+### A minha parte
+
+Para começar, passei ao Claude a leitura dos requisitos e do escopo do projeto, junto com o contexto, as skills e os plugins que já uso em projetos pessoais, inclusive os de segurança. Go, Angular e DynamoDB eram tecnologias novas para mim. Docker eu já tinha usado, em um Raspberry Pi e no WSL. No começo optei por não mudar nada: pedi a arquitetura do software e deixei o Claude desenvolver, para revisar depois. Usei também o Codex na revisão, como um segundo conselheiro.
+
+**Revisão**
+
+Testei a tela (consultas, pessoa que não existe, troca de mês e "Carregar mais") e fui confrontando o resultado com o que o case pedia.
+
+**O que mudou**
+
+- O comando para subir a aplicação usava `--build` e gerava as imagens toda vez. Passei a gerá-las no meu computador e a publicá-las no Docker Hub (API e tela). O Compose usa essas imagens, e o build fica só para quando o código mudar.
+- Na primeira versão, feita com o Claude, as portas ficavam abertas para a rede, inclusive a 8080 da API, que não tem login. Nos ajustes da revisão do Codex, elas passaram a aceitar só conexões do próprio computador.
+
+**O que aprendi**
+
+Vi com mais clareza o papel da tela, da API e do banco de dados, e como eles se ligam. Comecei a refazer a API do zero, passo a passo, com a ajuda do Claude. No Docker, vi o multi-stage na prática: o build roda em uma imagem maior e a entrega é uma imagem bem menor.
+
+**Com mais tempo**
+
+Além de medir o consumo, eu passaria a gerir os créditos, por exemplo repassando a cota de quem está de férias para quem vai continuar trabalhando. E sugeriria, sem obrigar, um modelo menor e mais barato quando testes com tarefas já resolvidas mostrassem que ele dá conta. Em um orquestrador que tentei em casa, os modelos menores erravam muito quando usados em tudo; só compensavam nas funções em que já tinham histórico de acerto.
