@@ -234,21 +234,38 @@ Também foram usadas ferramentas de verificação, que não fazem parte do proje
 
 ### A minha parte
 
-Para começar, passei ao Claude a leitura dos requisitos e do escopo do projeto, junto com o contexto, as skills e os plugins que já uso em projetos pessoais, inclusive os de segurança. Go, Angular e DynamoDB eram tecnologias novas para mim. Docker eu já tinha usado, em um Raspberry Pi e no WSL. No começo optei por não mudar nada: pedi a arquitetura do software e deixei o Claude desenvolver, para revisar depois. Usei também o Codex na revisão, como um segundo conselheiro.
+**Começo**
+
+Para iniciar, deleguei ao Claude a função de ler os requisitos e o escopo do projeto, junto com o contexto, as skills e os plugins que já uso em outros projetos pessoais, de segurança e de outros tipos.
+
+Go, Angular e DynamoDB foram tecnologias novas pra mim. O Docker, por outro lado, eu já tinha usado em um Raspberry Pi e no WSL.
+
+No começo optei por não fazer alterações: pedi toda a arquitetura do software e deixei o Claude seguir desenvolvendo, para depois eu revisar.
+
+Utilizei também o Codex para revisar esse desenvolvimento, entrando como um segundo conselheiro.
 
 **Revisão**
 
-Testei a tela (consultas, pessoa que não existe, troca de mês e "Carregar mais") e fui confrontando o resultado com o que o case pedia.
+Testei a tela fazendo consultas, com pessoa que não existe, mês que não existe e o "Carregar mais" no final da consulta, e fui confrontando o resultado com o que o case pedia.
 
-**O que mudou**
+**O que pedi para mudar**
 
-- O comando para subir a aplicação usava `--build` e gerava as imagens toda vez. Passei a gerá-las no meu computador e a publicá-las no Docker Hub (API e tela). O Compose usa essas imagens, e o build fica só para quando o código mudar.
-- Na primeira versão, feita com o Claude, as portas ficavam abertas para a rede, inclusive a 8080 da API, que não tem login. Nos ajustes da revisão do Codex, elas passaram a aceitar só conexões do próprio computador.
+O comando sugerido pelo Claude, o `docker compose up`, usava `--build` e gerava as imagens toda vez que a aplicação subia. Passei a gerar as imagens no meu computador, publiquei no Docker Hub (API e tela) e deixei disponível para a aplicação usar, reservando o build só para quando for necessário.
+
+Na primeira versão, feita com o Claude, as portas ficavam abertas para a rede, inclusive a 8080 da API, que não tem login. Na revisão do Codex isso foi ajustado, e agora elas só aceitam conexões do meu próprio computador.
 
 **O que aprendi**
 
-Vi com mais clareza o papel da tela, da API e do banco de dados, e como eles se ligam. Comecei a refazer a API do zero, passo a passo, com a ajuda do Claude. No Docker, vi o multi-stage na prática: o build roda em uma imagem maior e a entrega é uma imagem bem menor.
+Pude ver com mais clareza o papel do front, do backend e do banco de dados, e entendi como uma API se liga ao banco e à tela.
+
+Comecei a refazer a API do zero, passo a passo, auxiliado pelo Claude.
+
+O Docker foi outro ponto legal: vi o multi-stage rodando na prática, e é impressionante fazer o build em uma imagem maior e entregar uma imagem minúscula.
 
 **Com mais tempo**
 
-Além de medir o consumo, eu passaria a gerir os créditos, por exemplo repassando a cota de quem está de férias para quem vai continuar trabalhando. E sugeriria, sem obrigar, um modelo menor e mais barato quando testes com tarefas já resolvidas mostrassem que ele dá conta. Em um orquestrador que tentei em casa, os modelos menores erravam muito quando usados em tudo; só compensavam nas funções em que já tinham histórico de acerto.
+Além de medir o consumo das IAs, eu iria pelo caminho de gerir os créditos, por exemplo repassando a cota de quem está de férias para quem vai continuar trabalhando.
+
+E sugeriria, sem obrigar, um modelo menor e mais barato quando os gabaritos dos testes, com tarefas já resolvidas, mostrassem que ele dá conta.
+
+Em um orquestrador que tentei em casa, os modelos menores erravam muito quando usados em tudo; só compensavam nas funções em que já tinham histórico de acerto.
